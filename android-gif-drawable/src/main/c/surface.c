@@ -3,7 +3,6 @@
 
 typedef struct {
 	struct pollfd eventPollFd;
-	void *frameBuffer;
 	uint8_t slurpHelper;
 	pthread_mutex_t slurpMutex;
 	pthread_cond_t slurpCond;
@@ -40,7 +39,6 @@ static void *slurp(void *pVoidInfo) {
 static void releaseSurfaceDescriptor(GifInfo *info, JNIEnv *env) {
 	SurfaceDescriptor *descriptor = info->frameBufferDescriptor;
 	info->frameBufferDescriptor = NULL;
-	free(descriptor->frameBuffer);
 	if (close(descriptor->eventPollFd.fd) != 0 && errno != EINTR) {
 		throwException(env, RUNTIME_EXCEPTION_ERRNO, "Eventfd close failed ");
 	}
@@ -81,7 +79,6 @@ Java_pl_droidsonroids_gif_GifInfoHandle_bindSurface(JNIEnv *env, jclass __unused
 		THROW_ON_NONZERO_RESULT(errno, "Slurp mutex initialization failed ");
 		errno = pthread_mutex_init(&descriptor->renderMutex, NULL);
 		THROW_ON_NONZERO_RESULT(errno, "Render mutex initialization failed ");
-		descriptor->frameBuffer = NULL;
 		info->frameBufferDescriptor = descriptor;
 		info->destructor = releaseSurfaceDescriptor;
 	}
@@ -128,21 +125,14 @@ Java_pl_droidsonroids_gif_GifInfoHandle_bindSurface(JNIEnv *env, jclass __unused
 
 	info->stride = (uint32_t) buffer.stride;
 	long long invalidationDelayMillis;
-	if (descriptor->frameBuffer) {
-		memcpy(buffer.bits, descriptor->frameBuffer, bufferSize);
-		invalidationDelayMillis = 0;
-		descriptor->renderHelper = 1;
-		descriptor->slurpHelper = 0;
-	} else {
-		if (savedState != NULL) {
-			invalidationDelayMillis = restoreSavedState(info, env, savedState, buffer.bits);
-			if (invalidationDelayMillis < 0)
-				invalidationDelayMillis = 0;
-		} else
+	if (savedState != NULL) {
+		invalidationDelayMillis = restoreSavedState(info, env, savedState, buffer.bits);
+		if (invalidationDelayMillis < 0)
 			invalidationDelayMillis = 0;
-		descriptor->renderHelper = 0;
-		descriptor->slurpHelper = 1;
-	}
+	} else
+		invalidationDelayMillis = 0;
+	descriptor->renderHelper = 0;
+	descriptor->slurpHelper = 1;
 
 	info->lastFrameRemainder = -1;
 	ANativeWindow_unlockAndPost(window);
@@ -171,14 +161,6 @@ Java_pl_droidsonroids_gif_GifInfoHandle_bindSurface(JNIEnv *env, jclass __unused
 			throwException(env, RUNTIME_EXCEPTION_ERRNO, "Display loop poll failed ");
 			break;
 		} else if (pollResult > 0) {
-			if (descriptor->frameBuffer == NULL) {
-				descriptor->frameBuffer = malloc(bufferSize);
-				if (descriptor->frameBuffer == NULL) {
-					throwException(env, OUT_OF_MEMORY_ERROR, OOME_MESSAGE);
-					break;
-				}
-			}
-			memcpy(descriptor->frameBuffer, buffer.bits, bufferSize);
 			break;
 		}
 		oldBufferBits = buffer.bits;
