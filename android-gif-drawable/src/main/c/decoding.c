@@ -42,10 +42,14 @@ void DDGifSlurp(GifInfo *info, bool decode, bool exitAfterFrame) {
 			if (decode) {
 				const uint_fast32_t newRasterSize = gifFilePtr->Image.Width * gifFilePtr->Image.Height;
 				if (newRasterSize == 0) {
-					free(info->rasterBits);
-					info->rasterBits = NULL;
-					info->rasterSize = newRasterSize;
-					break;
+					// Nothing to draw, the canvas stays as it is. The raster is not reallocated to size 0, which used to cause
+					// a double free (CVE-2019-11932).
+					do {
+						if (DGifGetCodeNext(gifFilePtr, &ExtData) == GIF_ERROR) {
+							break;
+						}
+					} while (ExtData != NULL);
+					return;
 				}
 				const int_fast32_t widthOverflow = gifFilePtr->Image.Width - info->originalWidth;
 				const int_fast32_t heightOverflow = gifFilePtr->Image.Height - info->originalHeight;
