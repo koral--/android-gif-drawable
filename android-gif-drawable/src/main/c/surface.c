@@ -124,7 +124,7 @@ Java_pl_droidsonroids_gif_GifInfoHandle_bindSurface(JNIEnv *env, jclass __unused
 		ANativeWindow_release(window);
 		return;
 	}
-	const size_t bufferSize = buffer.stride * buffer.height * sizeof(argb);
+	const size_t bufferSize = (size_t) buffer.stride * (size_t) buffer.height * sizeof(argb);
 
 	info->stride = (uint32_t) buffer.stride;
 	long long invalidationDelayMillis;
