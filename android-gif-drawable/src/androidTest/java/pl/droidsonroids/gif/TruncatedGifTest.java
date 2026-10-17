@@ -86,14 +86,17 @@ public class TruncatedGifTest {
 		assertOutcomeInRange(6, screenEnd, "GifIOException " + GifError.NO_SCRN_DSCR);
 	}
 
+	/**
+	 * Up to the LZW minimum code size, which used to be read from uninitialized memory.
+	 */
 	@Test
 	public void truncatedBeforeFirstImageData() {
-		assertOutcomeInRange(screenEnd, firstImageDescriptorEnd, "GifIOException " + GifError.NO_FRAMES);
+		assertOutcomeInRange(screenEnd, firstImageDescriptorEnd + 1, "GifIOException " + GifError.NO_FRAMES);
 	}
 
 	@Test
 	public void truncatedBeforeSecondImageData() {
-		assertOutcomeInRange(firstFrameEnd, secondImageDescriptorEnd,
+		assertOutcomeInRange(firstFrameEnd, secondImageDescriptorEnd + 1,
 				"3x2 loops=3 duration=50 comment=hi frames=[" + FIRST_FRAME + "] errors=READ_FAILED,READ_FAILED");
 	}
 
