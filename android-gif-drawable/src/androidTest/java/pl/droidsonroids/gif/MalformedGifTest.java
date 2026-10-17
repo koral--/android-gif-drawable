@@ -71,12 +71,10 @@ public class MalformedGifTest {
 
 	/**
 	 * #433, NETSCAPE2.0 identifier without the loop count sub-block.
-	 * <p>
-	 * Current behavior, likely a bug: the block terminator is consumed twice, so the next block is misread and no frame is found.
 	 */
 	@Test
 	public void netscapeExtensionWithoutLoopCount() {
-		assertOutcome("GifIOException NO_FRAMES", gif(1, 1, RGBW)
+		assertOutcome("1x1 loops=1 duration=200 comment=null frames=[R, G] errors=NO_ERROR,NO_ERROR", gif(1, 1, RGBW)
 				.raw(0x21, 0xFF, 11).raw("NETSCAPE2.0").raw(0)
 				.image(0, 0, 1, 1, 0)
 				.image(0, 0, 1, 1, 1)
