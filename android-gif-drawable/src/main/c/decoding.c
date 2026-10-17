@@ -112,7 +112,7 @@ void DDGifSlurp(GifInfo *info, bool decode, bool exitAfterFrame) {
 			}
 			if (isInitialPass) {
 				updateGCB(info, &lastAllocatedGCBIndex);
-				if (readExtensions(ExtFunction, ExtData, info) == GIF_ERROR) {
+				if (readExtensions(ExtFunction, &ExtData, info) == GIF_ERROR) {
 					break;
 				}
 			}
@@ -120,7 +120,7 @@ void DDGifSlurp(GifInfo *info, bool decode, bool exitAfterFrame) {
 				if (DGifGetExtensionNext(gifFilePtr, &ExtData) == GIF_ERROR) {
 					break;
 				}
-				if (isInitialPass && readExtensions(ExtFunction, ExtData, info) == GIF_ERROR) {
+				if (isInitialPass && readExtensions(ExtFunction, &ExtData, info) == GIF_ERROR) {
 					break;
 				}
 			}
@@ -130,7 +130,9 @@ void DDGifSlurp(GifInfo *info, bool decode, bool exitAfterFrame) {
 	info->rewindFunction(info);
 }
 
-static int readExtensions(int ExtFunction, GifByteType *ExtData, GifInfo *info) {
+// The loop count sub-block is read here, so ExtData is advanced past it for the caller
+static int readExtensions(int ExtFunction, GifByteType **ExtDataPtr, GifInfo *info) {
+	GifByteType *ExtData = *ExtDataPtr;
 	if (ExtData == NULL) {
 		return GIF_OK;
 	}
@@ -150,9 +152,10 @@ static int readExtensions(int ExtFunction, GifByteType *ExtData, GifInfo *info) 
 		char const *string = (char const *) (ExtData + 1);
 		if (strncmp("NETSCAPE2.0", string, ExtData[0]) == 0
 			|| strncmp("ANIMEXTS1.0", string, ExtData[0]) == 0) {
-			if (DGifGetExtensionNext(info->gifFilePtr, &ExtData) == GIF_ERROR) {
+			if (DGifGetExtensionNext(info->gifFilePtr, ExtDataPtr) == GIF_ERROR) {
 				return GIF_ERROR;
 			}
+			ExtData = *ExtDataPtr;
 			if (ExtData && ExtData[0] == 3 && ExtData[1] == 1) {
 				uint_fast16_t loopCount = (uint_fast16_t) (ExtData[2] + (ExtData[3] << 8));
 				if (loopCount) {

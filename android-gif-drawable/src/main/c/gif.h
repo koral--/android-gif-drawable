@@ -180,7 +180,7 @@ int directByteBufferRewind(GifInfo *info);
 
 static int getComment(GifByteType *Bytes, GifInfo *);
 
-static int readExtensions(int ExtFunction, GifByteType *ExtData, GifInfo *info);
+static int readExtensions(int ExtFunction, GifByteType **ExtDataPtr, GifInfo *info);
 
 void DDGifSlurp(GifInfo *info, bool decode, bool exitAfterFrame);
 
