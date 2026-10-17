@@ -540,7 +540,10 @@ DGifSetupDecompress(GifFileType *GifFile) {
     GifPrefixType *Prefix;
     GifFilePrivateType *Private = (GifFilePrivateType *) GifFile->Private;
 
-    ((GifFilePrivateType *) GifFile->Private)->Read(GifFile, &CodeSize, 1);    /* Read Code size from file. */
+    if (Private->Read(GifFile, &CodeSize, 1) != 1) {    /* Read Code size from file. */
+        GifFile->Error = D_GIF_ERR_READ_FAILED;
+        return GIF_ERROR;
+    }
     BitsPerPixel = CodeSize;
 
     /* this can only happen on a severely malformed GIF */
