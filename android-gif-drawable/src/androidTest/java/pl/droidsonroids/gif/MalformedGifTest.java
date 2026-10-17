@@ -1,17 +1,22 @@
 package pl.droidsonroids.gif;
 
+import android.graphics.Bitmap;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.util.Arrays;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 import static pl.droidsonroids.gif.DecodedGif.indices;
 import static pl.droidsonroids.gif.DecodedGif.palette;
+import static pl.droidsonroids.gif.GifBuilder.DISPOSAL_BACKGROUND;
 import static pl.droidsonroids.gif.GifBuilder.DISPOSAL_NONE;
 import static pl.droidsonroids.gif.GifBuilder.NO_TRANSPARENCY;
 import static pl.droidsonroids.gif.GifBuilder.gif;
@@ -157,11 +162,12 @@ public class MalformedGifTest {
 	}
 
 	/**
-	 * #678, a huge malformed frame after a valid one caused a heap buffer overflow.
+	 * #678, a huge malformed frame after a valid one caused a heap buffer overflow. Its LZW minimum code size is invalid,
+	 * like in {@link #lzwMinimumCodeSizeAbove8()}.
 	 */
 	@Test
 	public void hugeMalformedFrameAfterValidOne() {
-		assertOutcome("2x1 loops=1 duration=100 comment=null frames=[GG] errors=IMG_NOT_CONFINED,IMG_NOT_CONFINED", gif(2, 1, RGBW)
+		assertOutcome("2x1 loops=1 duration=100 comment=null frames=[GG] errors=READ_FAILED,READ_FAILED", gif(2, 1, RGBW)
 				.image(0, 0, 2, 1, 1)
 				.imageDescriptor(0, 0, 65535, 65535, null, false)
 				.raw(44)
@@ -171,11 +177,29 @@ public class MalformedGifTest {
 	}
 
 	/**
-	 * #709, #243, #250, #801, frames not confined in the logical screen caused overflows and huge allocations.
+	 * Only the rows within the screen are decoded, the image data of the rest is skipped. Such a frame used to need
+	 * a raster of 65535×65535 pixels.
+	 */
+	@Test
+	public void hugeFrameIsCroppedToScreen() {
+		final byte[] firstRow = new byte[65535];
+		Arrays.fill(firstRow, (byte) 2);
+		assertOutcome("2x1 loops=1 duration=200 comment=null frames=[GG, BB] errors=NO_ERROR,NO_ERROR", gif(2, 1, RGBW)
+				.image(0, 0, 2, 1, 1)
+				.imageDescriptor(0, 0, 65535, 65535, null, false)
+				.raw(2)
+				.subBlocks(GifBuilder.lzw(firstRow, 2, true))
+				.trailer()
+				.build());
+	}
+
+	/**
+	 * #709, #243, #250, #801, frames not confined in the logical screen caused overflows and huge allocations, then
+	 * were rejected. They are cropped to the screen.
 	 */
 	@Test
 	public void frameExceedingScreenInOneDimension() {
-		assertOutcome("3x2 loops=1 duration=100 comment=null frames=[RRR/RRR] errors=IMG_NOT_CONFINED,IMG_NOT_CONFINED", gif(3, 2, RGBW)
+		assertOutcome("3x2 loops=1 duration=300 comment=null frames=[RRR/RRR, RRG/RRR, BRG/RRR] errors=NO_ERROR,NO_ERROR", gif(3, 2, RGBW)
 				.image(0, 0, 3, 2, 0)
 				.image(2, 0, 2, 1, 1)
 				.image(0, 0, 1, 1, 2)
@@ -185,7 +209,7 @@ public class MalformedGifTest {
 
 	@Test
 	public void frameAtHugeOffset() {
-		assertOutcome("3x2 loops=1 duration=100 comment=null frames=[RRR/RRR] errors=IMG_NOT_CONFINED,IMG_NOT_CONFINED", gif(3, 2, RGBW)
+		assertOutcome("3x2 loops=1 duration=200 comment=null frames=[RRR/RRR, RRR/RRR] errors=NO_ERROR,NO_ERROR", gif(3, 2, RGBW)
 				.image(0, 0, 3, 2, 0)
 				.image(26020, 28016, 1, 1, 1)
 				.trailer()
@@ -193,13 +217,104 @@ public class MalformedGifTest {
 	}
 
 	/**
-	 * Current behavior: a first frame not confined in the screen rejects the whole file, even with valid frames after it.
+	 * Browsers enlarge the screen to fit the first frame, here it is cropped like any other frame.
 	 */
 	@Test
 	public void firstFrameExceedingScreen() {
-		assertOutcome("GifIOException NO_FRAMES", gif(2, 2, RGBW)
+		assertOutcome("2x2 loops=1 duration=200 comment=null frames=[RR/RR, GR/RR] errors=NO_ERROR,NO_ERROR", gif(2, 2, RGBW)
 				.image(0, 0, 2, 3, 0)
 				.image(0, 0, 1, 1, 1)
+				.trailer()
+				.build());
+	}
+
+	/**
+	 * Rows of the last interlacing pass below the screen are not decoded, here the image data ends before them.
+	 */
+	@Test
+	public void interlacedFrameExceedingScreen() {
+		// Rows 0, 2 and 1 in the interlaced order, row 3 is missing
+		assertOutcome("2x3 loops=1 duration=200 comment=null frames=[RR/RR/RR, RR/GG/BB] errors=NO_ERROR,NO_ERROR", gif(2, 3, RGBW)
+				.image(0, 0, 2, 3, 0)
+				.imageDescriptor(0, 1, 2, 4, null, true)
+				.raw(2)
+				.subBlocks(GifBuilder.lzw(indices("RGBW", "GG", "WW", "BB"), 2, true))
+				.trailer()
+				.build());
+	}
+
+	@Test
+	public void frameExceedingScreenWithSampleSize() throws Exception {
+		final byte[] gif = gif(4, 2, RGBW)
+				.image(0, 0, 4, 2, 0)
+				.image(2, 0, 4, 2, null, false, indices("RGBW", "GBGB", "BBBB"))
+				.trailer()
+				.build();
+		final GifOptions options = new GifOptions();
+		options.setInSampleSize(2);
+
+		final DecodedGif decoded = DecodedGif.decode(new InputSource.ByteArraySource(gif), options);
+
+		assertEquals(2, decoded.width);
+		assertEquals(1, decoded.height);
+		assertArrayEquals(new String[]{"RR", "RG"}, decoded.frames);
+	}
+
+	/**
+	 * Rows of the raster are kept from every sampleSize-th row of the frame, the second one here from a row which is
+	 * not decoded. It keeps the canvas instead of showing what is left in the raster from the first frame.
+	 */
+	@Test
+	public void damagedFrameWithSampleSize() throws Exception {
+		final byte[] gif = gif(2, 4, RGBW)
+				.image(0, 0, 2, 4, null, false, indices("RGBW", "RR", "RR", "BB", "BB"))
+				.image(0, 2, 2, 2, 1)
+				.imageDescriptor(0, 0, 2, 4, null, false)
+				.raw(2)
+				.subBlocks(GifBuilder.lzw(indices("RGBW", "WW", "WW"), 2, true))
+				.trailer()
+				.build();
+		final GifOptions options = new GifOptions();
+		options.setInSampleSize(2);
+
+		final DecodedGif decoded = DecodedGif.decode(new InputSource.ByteArraySource(gif), options);
+
+		assertArrayEquals(new String[]{"R\nB", "R\nG", "W\nG"}, decoded.frames);
+	}
+
+	/**
+	 * Frames whose pixels to decode exceed 4 times the screen area, or 2^20 for small screens, are not drawn, like
+	 * frames which cannot be decoded at all. Decoding a frame of 65535×65535 pixels takes seconds. All rows of
+	 * interlaced frames are counted.
+	 */
+	@Test
+	public void interlacedFrameOverDecodingBudget() {
+		assertOutcome("1x1 loops=1 duration=400 comment=null frames=[R, G, G, W] errors=NO_ERROR,IMG_NOT_CONFINED", gif(1, 1, RGBW)
+				.image(0, 0, 1, 1, 0)
+				.image(0, 0, 1000, 1000, null, true, filled(1000 * 1000, 1))
+				.image(0, 0, 1100, 1000, null, true, filled(1100 * 1000, 2))
+				.image(0, 0, 1, 1, 3)
+				.trailer()
+				.build());
+	}
+
+	/**
+	 * Rows of frames which are not interlaced are counted down to the last one within the screen. Placed one row lower,
+	 * the same huge frame fits in the budget.
+	 */
+	@Test
+	public void frameOverDecodingBudget() {
+		final byte[] rows = filled(65535 * 16, 1);
+		final String red = repeat("R", 17);
+		final String green = "R/" + repeat("G", 16);
+		assertOutcome("1x17 loops=1 duration=300 comment=null frames=[" + red + ", " + green + ", " + green + "] errors=NO_ERROR,IMG_NOT_CONFINED", gif(1, 17, RGBW)
+				.image(0, 0, 1, 17, 0)
+				.imageDescriptor(0, 1, 65535, 65535, null, false)
+				.raw(2)
+				.subBlocks(GifBuilder.lzw(rows, 2, true))
+				.imageDescriptor(0, 0, 65535, 65535, null, false)
+				.raw(2)
+				.subBlocks(GifBuilder.lzw(rows, 2, true))
 				.trailer()
 				.build());
 	}
@@ -237,6 +352,22 @@ public class MalformedGifTest {
 				.build());
 	}
 
+	/**
+	 * Rows decoded before the invalid code are drawn, the rest keep the canvas. Decoding continues with the next frame.
+	 */
+	@Test
+	public void lzwCodeNotInTableAfterFirstRow() {
+		// clear code (4), 1 for the first row, then 7 which is not defined yet, 3 bits each
+		assertOutcome("1x3 loops=1 duration=300 comment=null frames=[R/R/R, G/R/R, W/R/R] errors=NO_ERROR,IMAGE_DEFECT", gif(1, 3, RGBW)
+				.image(0, 0, 1, 3, 0)
+				.imageDescriptor(0, 0, 1, 3, null, false)
+				.raw(2)
+				.subBlocks(new byte[]{(byte) 0b11_001_100, 0b1})
+				.image(0, 0, 1, 1, 3)
+				.trailer()
+				.build());
+	}
+
 	@Test
 	public void lzwDataEndingBeforeAllPixels() {
 		assertOutcome("2x2 loops=1 duration=200 comment=null frames=[GG/GG, BW/GG] errors=NO_ERROR,EOF_TOO_SOON", gif(2, 2, RGBW)
@@ -268,6 +399,66 @@ public class MalformedGifTest {
 				.subBlocks(GifBuilder.lzw(new byte[]{0, 1}, 2, true))
 				.trailer()
 				.build());
+	}
+
+	/**
+	 * Disposal of a frame is skipped when the next one is opaque and covers it, unless the next one is damaged. Its rows
+	 * which are not decoded keep the disposed canvas.
+	 */
+	@Test
+	public void damagedFrameAfterFrameDisposedToBackground() {
+		assertOutcome("2x2 loops=1 duration=200 comment=null frames=[GG/GG, WW/..] errors=NO_ERROR,EOF_TOO_SOON", gif(2, 2, RGBW)
+				.graphicControl(DISPOSAL_BACKGROUND, 10, NO_TRANSPARENCY)
+				.image(0, 0, 2, 2, 1)
+				.imageDescriptor(0, 0, 2, 2, null, false)
+				.raw(2)
+				.subBlocks(GifBuilder.lzw(new byte[]{3, 3}, 2, true))
+				.trailer()
+				.build());
+	}
+
+	/**
+	 * Seeking skips the frames before an opaque frame covering the screen, unless that frame is damaged. Its rows which
+	 * are not decoded show the frames before it.
+	 */
+	@Test
+	public void seekingToDamagedFrameCoveringScreen() throws Exception {
+		final byte[] gif = gif(2, 2, RGBW)
+				.image(0, 0, 2, 2, 1)
+				.image(0, 0, 1, 1, 2)
+				.imageDescriptor(0, 0, 2, 2, null, false)
+				.raw(2)
+				.subBlocks(GifBuilder.lzw(new byte[]{3, 3}, 2, true))
+				.image(1, 1, 1, 1, 2)
+				.trailer()
+				.build();
+		final Bitmap bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+		final StringBuilder inOrder = new StringBuilder();
+		final StringBuilder seeked = new StringBuilder();
+		try {
+			GifInfoHandle handle = new GifInfoHandle(gif);
+			try {
+				for (int i = 0; i < 4; i++) {
+					handle.renderFrame(bitmap);
+					inOrder.append(DecodedGif.render(bitmap).replace('\n', '/')).append(' ');
+				}
+			} finally {
+				handle.recycle();
+			}
+			for (int target = 2; target < 4; target++) {
+				handle = new GifInfoHandle(gif);
+				try {
+					handle.seekToFrame(target, bitmap);
+					seeked.append(DecodedGif.render(bitmap).replace('\n', '/')).append(' ');
+				} finally {
+					handle.recycle();
+				}
+			}
+		} finally {
+			bitmap.recycle();
+		}
+		assertEquals("GG/GG BG/GG WW/GG WW/GB ", inOrder.toString());
+		assertEquals("WW/GG WW/GB ", seeked.toString());
 	}
 
 	/**
@@ -318,6 +509,20 @@ public class MalformedGifTest {
 		} catch (IllegalArgumentException expected) {
 			assertEquals("InputStream does not support marking", expected.getMessage());
 		}
+	}
+
+	private static byte[] filled(final int length, final int colorIndex) {
+		final byte[] indices = new byte[length];
+		Arrays.fill(indices, (byte) colorIndex);
+		return indices;
+	}
+
+	private static String repeat(final String row, final int count) {
+		final StringBuilder rows = new StringBuilder(row);
+		for (int i = 1; i < count; i++) {
+			rows.append('/').append(row);
+		}
+		return rows.toString();
 	}
 
 	private static void assertOutcome(final String expected, final byte[] gif) {

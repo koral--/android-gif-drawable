@@ -44,6 +44,8 @@ typedef struct GifFilePrivateType {
 	/* For bytes decomposition into codes. */
 	uint_fast32_t PixelCount;
 	/* Number of pixels in image. */
+	bool ImageDataEnded;
+	/* The block terminator of the image data was read. */
 //    FILE *File;
 	/* File as stream. */
 	InputFunc Read;     /* function to read gif input (TVT) */

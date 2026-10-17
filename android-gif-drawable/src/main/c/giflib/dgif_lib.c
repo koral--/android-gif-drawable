@@ -217,8 +217,7 @@ This routine should be called before any attempt to read an image.
 Note it is assumed the Image desc. header has been read.
 ******************************************************************************/
 int
-DGifGetImageDesc(GifFileType *GifFile, bool changeImageCount,
-                 GifWord originalWidth, GifWord originalHeight) {
+DGifGetImageDesc(GifFileType *GifFile, bool changeImageCount) {
     GifByteType Buf[3];
     GifFilePrivateType *Private = (GifFilePrivateType *) GifFile->Private;
 
@@ -237,12 +236,6 @@ DGifGetImageDesc(GifFileType *GifFile, bool changeImageCount,
         GifFile->Error = D_GIF_ERR_READ_FAILED;
         GifFreeMapObject(GifFile->Image.ColorMap);
         GifFile->Image.ColorMap = NULL;
-        return GIF_ERROR;
-    }
-    // Error out if any part of the image is outside the logical screen
-    if (GifFile->Image.Left + GifFile->Image.Width > originalWidth ||
-        GifFile->Image.Top + GifFile->Image.Height > originalHeight) {
-        GifFile->Error = D_GIF_ERR_IMG_NOT_CONFINED;
         return GIF_ERROR;
     }
     uint_fast8_t BitsPerPixel = (uint_fast8_t) ((Buf[0] & 0x07) + 1);
@@ -316,7 +309,6 @@ Get one full scanned line (Line) of length LineLen from GIF file.
 ******************************************************************************/
 int
 DGifGetLine(GifFileType *GifFile, GifPixelType *Line, uint_fast32_t LineLen) {
-    GifByteType *Dummy;
     GifFilePrivateType *Private = (GifFilePrivateType *) GifFile->Private;
 
 //    if (!IS_READABLE(Private)) {
@@ -333,21 +325,8 @@ DGifGetLine(GifFileType *GifFile, GifPixelType *Line, uint_fast32_t LineLen) {
         return GIF_ERROR;
     }
 
-    if (DGifDecompressLine(GifFile, Line, LineLen) == GIF_OK) {
-        if (Private->PixelCount == 0) {
-            /* We probably won't be called any more, so let's clean up
-             * everything before we return: need to flush out all the
-             * rest of image until an empty block (size 0)
-             * detected. We use GetCodeNext.
-         */
-            do
-                if (DGifGetCodeNext(GifFile, &Dummy) == GIF_ERROR)
-                    return GIF_ERROR;
-            while (Dummy != NULL);
-        }
-        return GIF_OK;
-    } else
-        return GIF_ERROR;
+    /* The rest of the image data is skipped with DGifSkipImageData, so the line is decoded even if it cannot be read. */
+    return DGifDecompressLine(GifFile, Line, LineLen);
 }
 
 /******************************************************************************
@@ -525,8 +504,26 @@ DGifGetCodeNext(GifFileType *GifFile, GifByteType **CodeBlock) {
         *CodeBlock = NULL;
         Private->Buf[0] = 0;    /* Make sure the buffer is empty! */
         Private->PixelCount = 0;    /* And local info. indicate image read. */
+        Private->ImageDataEnded = true;
     }
 
+    return GIF_OK;
+}
+
+/******************************************************************************
+Skips the rest of the image data, e.g. after a decoding error, unless its
+block terminator was already read.
+******************************************************************************/
+int
+DGifSkipImageData(GifFileType *GifFile) {
+    GifFilePrivateType *Private = (GifFilePrivateType *) GifFile->Private;
+    GifByteType *CodeBlock;
+
+    while (!Private->ImageDataEnded) {
+        if (DGifGetCodeNext(GifFile, &CodeBlock) == GIF_ERROR) {
+            return GIF_ERROR;
+        }
+    }
     return GIF_OK;
 }
 
@@ -553,6 +550,7 @@ DGifSetupDecompress(GifFileType *GifFile) {
     }
 
     Private->Buf[0] = 0;    /* Input Buffer empty. */
+    Private->ImageDataEnded = false;
     Private->BitsPerPixel = BitsPerPixel;
     Private->ClearCode = (1 << BitsPerPixel);
     Private->EOFCode = Private->ClearCode + 1;
@@ -786,6 +784,7 @@ DGifBufferedInput(GifFileType *GifFile, GifByteType *Buf, GifByteType *NextByte)
          * shouldn't be inside this routine at that point.
          */
         if (Buf[0] == 0) {
+            ((GifFilePrivateType *) GifFile->Private)->ImageDataEnded = true;
             GifFile->Error = D_GIF_ERR_IMAGE_DEFECT;
             return GIF_ERROR;
         }

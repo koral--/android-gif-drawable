@@ -7,6 +7,14 @@ extern void arm_memset32(uint32_t* dst, uint32_t value, int count);
 #define MEMSET_ARGB(dst, value, count) memset(dst, value, (count) * sizeof(argb))
 #endif
 
+// Rows of a damaged frame which were not decoded keep the canvas as it is
+#define SKIP_UNDECODED_ROW \
+	if (!isFrameRowDecoded(info, isInterlaced, (frameHeight - y) * info->sampleSize)) { \
+		src += frameWidth; \
+		dst += info->stride; \
+		continue; \
+	}
+
 static inline void blitNormal(argb *bm, GifInfo *info, SavedImage *frame, ColorMapObject *cmap) {
 	unsigned char *src = info->rasterBits;
 	if (src == NULL) {
@@ -21,9 +29,12 @@ static inline void blitNormal(argb *bm, GifInfo *info, SavedImage *frame, ColorM
 	if (info->rasterSize < frame->ImageDesc.Height * frame->ImageDesc.Width) {
 		return;
 	}
+	const bool isInterlaced = frame->ImageDesc.Interlace;
+	const uint_fast32_t frameHeight = frame->ImageDesc.Height;
 	if (info->isOpaque) {
 		if (transpIndex == NO_TRANSPARENT_COLOR) {
 			for (; y > 0; y--) {
+				SKIP_UNDECODED_ROW
 				for (x = frameWidth; x > 0; x--, src++, dst++) {
 					dst->rgb = cmap->Colors[*src];
 				}
@@ -31,6 +42,7 @@ static inline void blitNormal(argb *bm, GifInfo *info, SavedImage *frame, ColorM
 			}
 		} else {
 			for (; y > 0; y--) {
+				SKIP_UNDECODED_ROW
 				for (x = frameWidth; x > 0; x--, src++, dst++) {
 					if (*src != transpIndex) {
 						dst->rgb = cmap->Colors[*src];
@@ -42,6 +54,7 @@ static inline void blitNormal(argb *bm, GifInfo *info, SavedImage *frame, ColorM
 	} else {
 		if (transpIndex == NO_TRANSPARENT_COLOR) {
 			for (; y > 0; y--) {
+				SKIP_UNDECODED_ROW
 				MEMSET_ARGB((uint32_t *) dst, UINT_MAX, frameWidth);
 				for (x = frameWidth; x > 0; x--, src++, dst++) {
 					dst->rgb = cmap->Colors[*src];
@@ -50,6 +63,7 @@ static inline void blitNormal(argb *bm, GifInfo *info, SavedImage *frame, ColorM
 			}
 		} else {
 			for (; y > 0; y--) {
+				SKIP_UNDECODED_ROW
 				for (x = frameWidth; x > 0; x--, src++, dst++) {
 					if (*src != transpIndex) {
 						dst->rgb = cmap->Colors[*src];
@@ -88,7 +102,7 @@ static inline void disposeFrameIfNeeded(argb *bm, GifInfo *info) {
 	SavedImage *cur = &fGif->SavedImages[info->currentIndex - 1];
 	SavedImage *next = &fGif->SavedImages[info->currentIndex];
 	// We can skip disposal process if next frame is not transparent
-	// and completely covers current area
+	// and completely covers current area, unless some rows of next frame were not decoded
 	uint_fast8_t curDisposal = info->controlBlock[info->currentIndex - 1].DisposalMode;
 	bool nextTrans = info->controlBlock[info->currentIndex].TransparentColor != NO_TRANSPARENT_COLOR;
 	uint_fast8_t nextDisposal = info->controlBlock[info->currentIndex].DisposalMode;
@@ -101,7 +115,7 @@ static inline void disposeFrameIfNeeded(argb *bm, GifInfo *info) {
 		}
 	}
 
-	if (nextTrans || !checkIfCover(next, cur)) {
+	if (nextTrans || !checkIfCover(next, cur) || !isFrameFullyDecoded(info)) {
 		if (curDisposal == DISPOSE_BACKGROUND || (info->currentIndex == 1 && curDisposal == DISPOSE_PREVIOUS)) {// restore to background (under this image) color
 			uint32_t *dst = (uint32_t *) GET_ADDR(bm, info->stride, cur->ImageDesc.Left, cur->ImageDesc.Top);
 			uint_fast16_t copyHeight = cur->ImageDesc.Height;
@@ -152,7 +166,8 @@ uint_fast32_t getFrameDuration(GifInfo *info) {
 				info->currentLoop++;
 			info->currentIndex = 0;
 		} else {
-			info->currentLoop++;
+			if (info->currentLoop < info->loopCount)
+				info->currentLoop++;
 			--info->currentIndex;
 			frameDuration = 0;
 		}
