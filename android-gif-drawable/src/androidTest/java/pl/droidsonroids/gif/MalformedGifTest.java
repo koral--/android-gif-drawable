@@ -93,12 +93,40 @@ public class MalformedGifTest {
 	}
 
 	/**
-	 * Current behavior: a single malformed graphic control extension rejects the whole file.
+	 * A single malformed graphic control extension used to reject the whole file. One shorter than 4 bytes is ignored,
+	 * which is lenient on our part: Firefox reads the missing bytes from what follows and fails, Chromium rejects it.
 	 */
 	@Test
-	public void graphicControlExtensionWithWrongSize() {
-		assertOutcome("GifIOException NO_FRAMES", gif(1, 1, RGBW)
+	public void graphicControlExtensionTooShort() {
+		assertOutcome("1x1 loops=1 duration=200 comment=null frames=[R, G] errors=NO_ERROR,NO_ERROR", gif(1, 1, RGBW)
 				.raw(0x21, 0xF9, 2, 0, 5, 0)
+				.image(0, 0, 1, 1, 0)
+				.image(0, 0, 1, 1, 1)
+				.trailer()
+				.build());
+	}
+
+	/**
+	 * Bytes after the first 4 are ignored, like in Firefox. Chromium rejects an extension of other length than 4.
+	 */
+	@Test
+	public void graphicControlExtensionTooLong() {
+		assertOutcome("1x1 loops=1 duration=150 comment=null frames=[R, G] errors=NO_ERROR,NO_ERROR", gif(1, 1, RGBW)
+				.raw(0x21, 0xF9, 5, 0, 5, 0, 0, 0xFF, 0)
+				.image(0, 0, 1, 1, 0)
+				.image(0, 0, 1, 1, 1)
+				.trailer()
+				.build());
+	}
+
+	/**
+	 * Sub-blocks after the first one are ignored, like in Firefox, they used to override the first one. Chromium rejects
+	 * them.
+	 */
+	@Test
+	public void graphicControlExtensionWithMoreSubBlocks() {
+		assertOutcome("1x1 loops=1 duration=150 comment=null frames=[R, G] errors=NO_ERROR,NO_ERROR", gif(1, 1, RGBW)
+				.raw(0x21, 0xF9, 4, 0, 5, 0, 0, 4, 0, 9, 0, 0, 0)
 				.image(0, 0, 1, 1, 0)
 				.image(0, 0, 1, 1, 1)
 				.trailer()
