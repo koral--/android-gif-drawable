@@ -120,7 +120,8 @@ void DDGifSlurp(GifInfo *info, bool decode, bool exitAfterFrame) {
 				if (DGifGetExtensionNext(gifFilePtr, &ExtData) == GIF_ERROR) {
 					break;
 				}
-				if (isInitialPass && readExtensions(ExtFunction, &ExtData, info) == GIF_ERROR) {
+				// Only the first sub-block of a graphic control extension holds the control block
+				if (isInitialPass && ExtFunction != GRAPHICS_EXT_FUNC_CODE && readExtensions(ExtFunction, &ExtData, info) == GIF_ERROR) {
 					break;
 				}
 			}
@@ -137,8 +138,14 @@ static int readExtensions(int ExtFunction, GifByteType **ExtDataPtr, GifInfo *in
 		return GIF_OK;
 	}
 	if (ExtFunction == GRAPHICS_EXT_FUNC_CODE) {
+		// Like in Firefox, a malformed extension does not reject the file: bytes after the first 4 are ignored.
+		// An extension shorter than that is ignored, which is lenient on our part: Firefox reads the missing bytes
+		// from what follows
+		if (ExtData[0] < 4) {
+			return GIF_OK;
+		}
 		GraphicsControlBlock *GCB = &info->controlBlock[info->gifFilePtr->ImageCount];
-		if (DGifExtensionToGCB(ExtData[0], ExtData + 1, GCB) == GIF_ERROR) {
+		if (DGifExtensionToGCB(4, ExtData + 1, GCB) == GIF_ERROR) {
 			return GIF_ERROR;
 		}
 
