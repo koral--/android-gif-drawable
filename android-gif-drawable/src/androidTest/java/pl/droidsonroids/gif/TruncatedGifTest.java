@@ -129,6 +129,54 @@ public class TruncatedGifTest {
 		}
 	}
 
+	/**
+	 * Input streams used to give zeros or stale bytes of their buffer past the end, read as image data.
+	 */
+	@Test
+	public void truncatedInImageDataGivesSameOutcomeFromEverySource() {
+		for (int length = firstImageDescriptorEnd; length < firstFrameEnd; length++) {
+			assertSameOutcomeFromEverySource(Arrays.copyOf(gif, length));
+		}
+		for (int length = secondImageDescriptorEnd; length < secondFrameEnd; length++) {
+			assertSameOutcomeFromEverySource(Arrays.copyOf(gif, length));
+		}
+	}
+
+	/**
+	 * The end of the stream is reached when refilling the stream buffer, the rest of the buffer holds bytes of the
+	 * previous fill.
+	 */
+	@Test
+	public void truncatedInImageDataAfterStreamBufferRefill() {
+		final byte[] applicationData = new byte[10000];
+		Arrays.fill(applicationData, (byte) 'a');
+		final GifBuilder builder = new GifBuilder()
+				.raw("GIF89a")
+				.screen(3, 2, palette("RGBW"), 0)
+				.raw(0x21, 0xFF, 11).raw("ABCDEFGH1.0").subBlocks(applicationData)
+				.imageDescriptor(0, 0, 3, 2, null, false);
+		final int imageDescriptorEnd = builder.size();
+		final byte[] largeGif = builder.raw(2).subBlocks(GifBuilder.lzw(indices("RGBW", "RGB", "BWR"), 2, true)).build();
+		for (int length = imageDescriptorEnd; length < largeGif.length; length++) {
+			assertSameOutcomeFromEverySource(Arrays.copyOf(largeGif, length));
+		}
+	}
+
+	/**
+	 * Pixels are not compared, those of a frame cut off in its image data depend on uninitialized memory.
+	 */
+	private static void assertSameOutcomeFromEverySource(final byte[] truncatedGif) {
+		final String expected = withoutFrames(GifSource.BYTE_ARRAY.decodeAll(truncatedGif));
+		for (final GifSource source : GifSource.values()) {
+			final String actual = withoutFrames(source.decodeAll(truncatedGif));
+			assertTrue(source + " truncated to " + truncatedGif.length + "\nexpected: " + expected + "\nactual:   " + actual, expected.equals(actual));
+		}
+	}
+
+	private static String withoutFrames(final GifSource.Outcome outcome) {
+		return outcome.toString().replaceFirst(" frames=\\[[^]]*]", "");
+	}
+
 	private void assertOutcomeInRange(final int fromLength, final int toLengthExclusive, final String expected) {
 		assertTrue("empty range", fromLength < toLengthExclusive);
 		for (final GifSource source : GifSource.values()) {

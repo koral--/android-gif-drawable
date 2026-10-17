@@ -33,8 +33,11 @@ static jint bufferUpTo(JNIEnv *env, StreamContainer *sc, size_t size) {
 	jint totalLength = 0;
 	jint length;
 	do {
-		length = (*env)->CallIntMethod(env, sc->stream, sc->readMethodID, sc->buffer, totalLength, size - totalLength);
+		length = (*env)->CallIntMethod(env, sc->stream, sc->readMethodID, sc->buffer, totalLength, (jint) (size - totalLength));
 		if (length > 0) {
+			if (length > size - totalLength) {
+				length = (jint) (size - totalLength);
+			}
 			totalLength += length;
 		} else {
 			if ((*env)->ExceptionCheck(env) == JNI_TRUE) {
@@ -65,8 +68,14 @@ uint_fast8_t streamRead(GifFileType *gif, GifByteType *bytes, uint_fast8_t size)
 		(*env)->GetByteArrayRegion(env, sc->buffer, 0, size, (jbyte *) bytes);
 		if (sc->markCalled) {
 			sc->bufferPosition += size;
+			sc->bufferLength = readLen;
 		}
-	} else if (sc->bufferPosition + size <= STREAM_BUFFER_SIZE) {
+	} else if (sc->bufferPosition + size <= sc->bufferLength) {
+		(*env)->GetByteArrayRegion(env, sc->buffer, sc->bufferPosition, size, (jbyte *) bytes);
+		sc->bufferPosition += size;
+	} else if (sc->bufferLength < STREAM_BUFFER_SIZE) {
+		// The stream ended when the buffer was filled, the rest of the buffer holds no data
+		size = (uint_fast8_t) (sc->bufferLength - sc->bufferPosition);
 		(*env)->GetByteArrayRegion(env, sc->buffer, sc->bufferPosition, size, (jbyte *) bytes);
 		sc->bufferPosition += size;
 	} else {
@@ -74,9 +83,10 @@ uint_fast8_t streamRead(GifFileType *gif, GifByteType *bytes, uint_fast8_t size)
 		(*env)->GetByteArrayRegion(env, sc->buffer, sc->bufferPosition, tailSize, (jbyte *) bytes);
 		bytes += tailSize;
 		jint readLen = bufferUpTo(env, sc, STREAM_BUFFER_SIZE);
+		sc->bufferLength = readLen;
 		jint headSize = size - tailSize;
 		if (readLen < headSize) {
-			size = (uint_fast8_t) readLen;
+			size = (uint_fast8_t) (tailSize + readLen);
 			headSize = readLen;
 		}
 		(*env)->GetByteArrayRegion(env, sc->buffer, 0, headSize, (jbyte *) bytes);
@@ -288,6 +298,7 @@ Java_pl_droidsonroids_gif_GifInfoHandle_openStream(JNIEnv *env, jclass __unused 
 			.sourceLength = -1
 	};
 	container->bufferPosition = 0;
+	container->bufferLength = 0;
 	container->markCalled = false;
 	descriptor.GifFileIn = DGifOpen(container, &streamRead, &descriptor.Error);
 

@@ -120,6 +120,7 @@ typedef struct {
 	jmethodID closeMethodID;
 	jbyteArray buffer;
 	jint bufferPosition;
+	jint bufferLength;
 	bool markCalled;
 } StreamContainer;
 
