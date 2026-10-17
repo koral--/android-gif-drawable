@@ -3,9 +3,7 @@ package pl.droidsonroids.gif;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -101,50 +99,35 @@ public class TruncatedGifTest {
 	}
 
 	/**
-	 * Pixels of a frame cut off in its image data are not specified, they currently depend on uninitialized memory.
+	 * Rows which are not decoded keep the canvas. Image data sub-blocks are read whole, here the image data is a single
+	 * sub-block, so either all rows are decoded or none.
 	 */
 	@Test
-	public void truncatedInImageDataDoesNotCrash() {
-		final List<Integer> lengths = new ArrayList<>();
-		for (int length = firstImageDescriptorEnd; length < firstFrameEnd; length++) {
-			lengths.add(length);
-		}
-		for (int length = secondImageDescriptorEnd; length < secondFrameEnd; length++) {
-			lengths.add(length);
-		}
-		for (final GifSource source : GifSource.values()) {
-			for (final int length : lengths) {
-				final GifSource.Outcome outcome = source.decodeAll(Arrays.copyOf(gif, length));
-				final String message = source + " truncated to " + length + ": " + outcome;
-				if (outcome.openError != null) {
-					assertTrue(message, outcome.openError == GifError.NO_FRAMES && length < firstFrameEnd);
-				} else {
-					assertTrue(message, outcome.unexpectedException == null);
-					assertTrue(message, outcome.width == 3 && outcome.height == 2 && outcome.loopCount == 3 && "hi".equals(outcome.comment));
-					final int framesBefore = length < firstFrameEnd ? 0 : 1;
-					assertTrue(message, outcome.frames.length == framesBefore || outcome.frames.length == framesBefore + 1);
-					assertTrue(message, outcome.errorAfterDecoding != GifError.NO_ERROR);
-				}
-			}
-		}
+	public void truncatedInFirstImageData() {
+		assertOutcomeInRange(firstImageDescriptorEnd + 1, firstFrameEnd - 1,
+				"3x2 loops=3 duration=50 comment=hi frames=[RRR/RRR] errors=READ_FAILED,READ_FAILED");
+	}
+
+	@Test
+	public void truncatedInSecondImageData() {
+		assertOutcomeInRange(secondImageDescriptorEnd + 1, secondFrameEnd - 1,
+				"3x2 loops=3 duration=120 comment=hi frames=[" + FIRST_FRAME + ", " + FIRST_FRAME + "] errors=READ_FAILED,READ_FAILED");
 	}
 
 	/**
-	 * Input streams used to give zeros or stale bytes of their buffer past the end, read as image data.
+	 * All pixels are decoded before the block terminator is needed, so the frame is drawn whole.
 	 */
 	@Test
-	public void truncatedInImageDataGivesSameOutcomeFromEverySource() {
-		for (int length = firstImageDescriptorEnd; length < firstFrameEnd; length++) {
-			assertSameOutcomeFromEverySource(Arrays.copyOf(gif, length));
-		}
-		for (int length = secondImageDescriptorEnd; length < secondFrameEnd; length++) {
-			assertSameOutcomeFromEverySource(Arrays.copyOf(gif, length));
-		}
+	public void missingImageDataTerminator() {
+		assertOutcomeInRange(firstFrameEnd - 1, firstFrameEnd,
+				"3x2 loops=3 duration=50 comment=hi frames=[" + FIRST_FRAME + "] errors=READ_FAILED,READ_FAILED");
+		assertOutcomeInRange(secondFrameEnd - 1, secondFrameEnd,
+				"3x2 loops=3 duration=120 comment=hi frames=[" + FIRST_FRAME + ", " + SECOND_FRAME + "] errors=READ_FAILED,READ_FAILED");
 	}
 
 	/**
 	 * The end of the stream is reached when refilling the stream buffer, the rest of the buffer holds bytes of the
-	 * previous fill.
+	 * previous fill. Input streams used to read them as image data.
 	 */
 	@Test
 	public void truncatedInImageDataAfterStreamBufferRefill() {
@@ -157,24 +140,12 @@ public class TruncatedGifTest {
 				.imageDescriptor(0, 0, 3, 2, null, false);
 		final int imageDescriptorEnd = builder.size();
 		final byte[] largeGif = builder.raw(2).subBlocks(GifBuilder.lzw(indices("RGBW", "RGB", "BWR"), 2, true)).build();
-		for (int length = imageDescriptorEnd; length < largeGif.length; length++) {
-			assertSameOutcomeFromEverySource(Arrays.copyOf(largeGif, length));
-		}
-	}
-
-	/**
-	 * Pixels are not compared, those of a frame cut off in its image data depend on uninitialized memory.
-	 */
-	private static void assertSameOutcomeFromEverySource(final byte[] truncatedGif) {
-		final String expected = withoutFrames(GifSource.BYTE_ARRAY.decodeAll(truncatedGif));
 		for (final GifSource source : GifSource.values()) {
-			final String actual = withoutFrames(source.decodeAll(truncatedGif));
-			assertTrue(source + " truncated to " + truncatedGif.length + "\nexpected: " + expected + "\nactual:   " + actual, expected.equals(actual));
+			for (int length = imageDescriptorEnd + 1; length < largeGif.length - 1; length++) {
+				assertOutcome(source, Arrays.copyOf(largeGif, length),
+						"3x2 loops=1 duration=100 comment=null frames=[RRR/RRR] errors=READ_FAILED,READ_FAILED");
+			}
 		}
-	}
-
-	private static String withoutFrames(final GifSource.Outcome outcome) {
-		return outcome.toString().replaceFirst(" frames=\\[[^]]*]", "");
 	}
 
 	private void assertOutcomeInRange(final int fromLength, final int toLengthExclusive, final String expected) {
@@ -187,7 +158,11 @@ public class TruncatedGifTest {
 	}
 
 	private void assertOutcome(final GifSource source, final int length, final String expected) {
-		final String actual = source.decodeAll(Arrays.copyOf(gif, length)).toString();
-		assertTrue(source + " truncated to " + length + "\nexpected: " + expected + "\nactual:   " + actual, expected.equals(actual));
+		assertOutcome(source, Arrays.copyOf(gif, length), expected);
+	}
+
+	private static void assertOutcome(final GifSource source, final byte[] truncatedGif, final String expected) {
+		final String actual = source.decodeAll(truncatedGif).toString();
+		assertTrue(source + " truncated to " + truncatedGif.length + "\nexpected: " + expected + "\nactual:   " + actual, expected.equals(actual));
 	}
 }

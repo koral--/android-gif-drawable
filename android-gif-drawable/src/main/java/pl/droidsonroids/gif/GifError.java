@@ -85,8 +85,9 @@ public enum GifError {
 	@Deprecated
 	INVALID_IMG_DIMS(1002, "Invalid image size, dimensions must be positive"),
 	/**
-	 * Image size exceeds screen size. Occurs only if input source changes after opening.
-	 * Otherwise canvas is extended.
+	 * Image size exceeds screen size so much that decoding the frame would take too long: the pixels needed to decode
+	 * the part within the screen exceed 4 times the screen area, or 2<sup>20</sup> for smaller screens. Nothing is
+	 * drawn for that frame, the next ones are decoded normally.
 	 */
 	IMG_NOT_CONFINED(1003, "Image size exceeds screen size"),
 	/**

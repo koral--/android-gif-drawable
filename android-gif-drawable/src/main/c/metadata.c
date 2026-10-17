@@ -12,10 +12,14 @@ Java_pl_droidsonroids_gif_GifInfoHandle_getComment(JNIEnv *env, jclass __unused 
 __unused JNIEXPORT jboolean JNICALL
 Java_pl_droidsonroids_gif_GifInfoHandle_isAnimationCompleted(JNIEnv __unused *env, jclass __unused handleClass, jlong gifInfo) {
 	GifInfo *info = ((GifInfo *) (intptr_t) gifInfo);
-	if (info != NULL && info->loopCount != 0 && info->currentLoop == info->loopCount) {
+	if (info != NULL && isAnimationCompleted(info)) {
 		return JNI_TRUE;
 	}
 	return JNI_FALSE;
+}
+
+bool isAnimationCompleted(const GifInfo *info) {
+	return info->loopCount != 0 && info->currentLoop >= info->loopCount;
 }
 
 __unused JNIEXPORT jint JNICALL
@@ -111,10 +115,8 @@ Java_pl_droidsonroids_gif_GifInfoHandle_getAllocationByteCount(JNIEnv *__unused 
 		uint_fast32_t i;
 		for (i = 0; i < info->gifFilePtr->ImageCount; i++) {
 			GifImageDesc imageDesc = info->gifFilePtr->SavedImages[i].ImageDesc;
-			int_fast32_t widthOverflow = imageDesc.Width - info->originalWidth;
-			int_fast32_t heightOverflow = imageDesc.Height - info->originalHeight;
 			uint_fast32_t newRasterSize = imageDesc.Width * imageDesc.Height;
-			if (newRasterSize > rasterSize || widthOverflow > 0 || heightOverflow > 0) {
+			if (newRasterSize > rasterSize) {
 				rasterSize = newRasterSize;
 			}
 		}

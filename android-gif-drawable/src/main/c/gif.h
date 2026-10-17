@@ -102,6 +102,12 @@ struct GifInfo {
 	long long startPos;
 	unsigned char *rasterBits;
 	uint_fast32_t rasterSize;
+	// Decoding progress of the last decoded frame: interlacing passes decoded completely and, in the next pass,
+	// rows decoded before decoding failed. Frames which are not interlaced have a single pass.
+	uint_fast8_t decodedPassCount;
+	uint_fast32_t decodedRowLimit;
+	// Index of the last decoded frame, its pixels are in rasterBits
+	uint_fast32_t decodedFrameIndex;
 	char *comment;
 	uint_fast16_t loopCount;
 	uint_fast16_t currentLoop;
@@ -184,6 +190,12 @@ static int getComment(GifByteType *Bytes, GifInfo *);
 static int readExtensions(int ExtFunction, GifByteType **ExtDataPtr, GifInfo *info);
 
 void DDGifSlurp(GifInfo *info, bool decode, bool exitAfterFrame);
+
+bool isFrameRowDecoded(const GifInfo *info, bool interlaced, uint_fast32_t row);
+
+bool isFrameFullyDecoded(const GifInfo *info);
+
+bool isAnimationCompleted(const GifInfo *info);
 
 void throwGifIOException(int gifErrorCode, JNIEnv *env, bool readErrno);
 

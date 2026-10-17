@@ -137,7 +137,7 @@ Java_pl_droidsonroids_gif_GifInfoHandle_bindSurface(JNIEnv *env, jclass __unused
 	info->lastFrameRemainder = -1;
 	ANativeWindow_unlockAndPost(window);
 
-	if (info->loopCount != 0 && info->currentLoop == info->loopCount) {
+	if (isAnimationCompleted(info)) {
 		ANativeWindow_release(window);
 		pollResult = TEMP_FAILURE_RETRY(poll(&descriptor->eventPollFd, 1, -1));
 		if (pollResult < 0) {

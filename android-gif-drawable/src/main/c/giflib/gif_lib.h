@@ -138,8 +138,7 @@ int DGifGetScreenDesc(GifFileType *GifFile);
 
 int DGifGetRecordType(GifFileType *GifFile, GifRecordType *GifType);
 
-int DGifGetImageDesc(GifFileType *GifFile, bool changeImageCount,
-					 GifWord originalWidth, GifWord originalHeight);
+int DGifGetImageDesc(GifFileType *GifFile, bool changeImageCount);
 
 int DGifGetLine(GifFileType *GifFile, GifPixelType *GifLine, uint_fast32_t GifLineLen);
 
@@ -149,6 +148,8 @@ int DGifGetExtension(GifFileType *GifFile, int *GifExtCode,
 int DGifGetExtensionNext(GifFileType *GifFile, GifByteType **GifExtension);
 
 int DGifGetCodeNext(GifFileType *GifFile, GifByteType **GifCodeBlock);
+
+int DGifSkipImageData(GifFileType *GifFile);
 /*****************************************************************************
  Everything below this point is new after version 1.2, supporting `slurp
  mode' for doing I/O in two big belts with all the image-bashing in core.

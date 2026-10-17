@@ -42,17 +42,21 @@ static void *slurp(void *pVoidInfo) {
 	GifInfo *info = pVoidInfo;
 	JNIEnv *env = getEnv();
 	while (true) {
-		long renderStartTime = getRealTime();
-		DDGifSlurp(info, true, false);
 		TexImageDescriptor *texImageDescriptor = info->frameBufferDescriptor;
-		pthread_mutex_lock(&texImageDescriptor->renderMutex);
-		if (info->currentIndex == 0) {
-			prepareCanvas(texImageDescriptor->frameBuffer, info);
+		long long invalidationDelayMillis = -1;
+		// Once the animation is completed the last frame stays as it is, until the thread is stopped
+		if (!isAnimationCompleted(info)) {
+			long renderStartTime = getRealTime();
+			DDGifSlurp(info, true, false);
+			pthread_mutex_lock(&texImageDescriptor->renderMutex);
+			if (info->currentIndex == 0) {
+				prepareCanvas(texImageDescriptor->frameBuffer, info);
+			}
+			const uint_fast32_t frameDuration = getBitmap(texImageDescriptor->frameBuffer, info);
+			pthread_mutex_unlock(&texImageDescriptor->renderMutex);
+			invalidationDelayMillis = calculateInvalidationDelay(info, renderStartTime, frameDuration);
 		}
-		const uint_fast32_t frameDuration = getBitmap(texImageDescriptor->frameBuffer, info);
-		pthread_mutex_unlock(&texImageDescriptor->renderMutex);
 
-		const long long invalidationDelayMillis = calculateInvalidationDelay(info, renderStartTime, frameDuration);
 		const int pollResult = TEMP_FAILURE_RETRY(poll(&texImageDescriptor->eventPollFd, 1, (int) invalidationDelayMillis));
 		if (pollResult < 0) {
 			throwException(env, RUNTIME_EXCEPTION_ERRNO, "Could not poll on eventfd ");

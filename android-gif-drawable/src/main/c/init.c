@@ -45,6 +45,9 @@ GifInfo *createGifInfo(GifSourceDescriptor *descriptor, JNIEnv *env) {
 
 	info->rasterBits = NULL;
 	info->rasterSize = 0;
+	info->decodedPassCount = 0;
+	info->decodedRowLimit = 0;
+	info->decodedFrameIndex = 0;
 	info->originalHeight = info->gifFilePtr->SHeight;
 	info->originalWidth = info->gifFilePtr->SWidth;
 	DDGifSlurp(info, false, false);

@@ -42,7 +42,8 @@ static uint_fast32_t seekBitmap(GifInfo *info, JNIEnv *env, jint desiredIndex, j
 
 uint_fast32_t seek(GifInfo *info, uint_fast32_t desiredIndex, void *pixels) {
 	GifFileType *const gifFilePtr = info->gifFilePtr;
-	if (desiredIndex < info->currentIndex || info->currentIndex == 0) {
+	// Once the animation is completed currentIndex points to the last frame, which is already drawn
+	if (desiredIndex < info->currentIndex || info->currentIndex == 0 || isAnimationCompleted(info)) {
 		if (!reset(info)) {
 			gifFilePtr->Error = D_GIF_ERR_REWIND_FAILED;
 			return 0;
@@ -71,15 +72,31 @@ uint_fast32_t seek(GifInfo *info, uint_fast32_t desiredIndex, void *pixels) {
 		}
 	}
 
+	const uint_fast32_t firstIndex = info->currentIndex;
 	if (i > 0) {
 		while (info->currentIndex < i - 1) {
 			DDGifSlurp(info, false, true);
 			++info->currentIndex;
 		}
 	}
+	const bool areFramesSkipped = info->currentIndex > firstIndex;
 
 	do {
 		DDGifSlurp(info, true, false);
+		if (areFramesSkipped && info->currentIndex == i && !isFrameFullyDecoded(info)) {
+			// Rows of the frame which were not decoded show the frames skipped, so all frames are drawn from the start
+			if (info->rewindFunction(info) == 0) {
+				info->currentIndex = 0;
+				prepareCanvas(pixels, info);
+				for (; info->currentIndex < i; info->currentIndex++) {
+					DDGifSlurp(info, true, false);
+					drawNextBitmap(pixels, info);
+				}
+				DDGifSlurp(info, true, false);
+			} else {
+				gifFilePtr->Error = D_GIF_ERR_REWIND_FAILED;
+			}
+		}
 		drawNextBitmap(pixels, info);
 	} while (info->currentIndex++ < desiredIndex);
 	--info->currentIndex;
@@ -146,7 +163,7 @@ Java_pl_droidsonroids_gif_GifInfoHandle_restoreRemainder(JNIEnv *__unused env,
                                                          jclass __unused handleClass, jlong gifInfo) {
 	GifInfo *info = (GifInfo *) (intptr_t) gifInfo;
 	if (info == NULL || info->lastFrameRemainder == -1 || info->gifFilePtr->ImageCount == 1 ||
-	    (info->loopCount > 0 && info->currentLoop == info->loopCount))
+	    isAnimationCompleted(info))
 		return -1;
 	info->nextStartTime = getRealTime() + info->lastFrameRemainder;
 	const long long remainder = info->lastFrameRemainder;
