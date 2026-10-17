@@ -134,14 +134,11 @@ public class MalformedGifTest {
 	}
 
 	/**
-	 * 0×0 frames like in the CVE-2019-11932 exploit (#673, #692), the double free they caused is no longer reachable.
-	 * <p>
-	 * Current behavior, likely a bug: decoding stops at the first 0×0 frame, so the following frames are never drawn.
-	 * This comes from the {@code newRasterSize == 0} guard in DDGifSlurp.
+	 * 0×0 frames like in the CVE-2019-11932 exploit (#673, #692), they used to cause a double free. They draw nothing.
 	 */
 	@Test
 	public void zeroSizedFrames() {
-		assertOutcome("2x1 loops=1 duration=400 comment=null frames=[RR, RR, RR, RR] errors=NO_ERROR,NO_ERROR", gif(2, 1, RGBW)
+		assertOutcome("2x1 loops=1 duration=400 comment=null frames=[RR, RR, RR, GR] errors=NO_ERROR,NO_ERROR", gif(2, 1, RGBW)
 				.image(0, 0, 2, 1, 0)
 				.image(0, 0, 0, 0, null, false, new byte[0])
 				.image(0, 0, 0, 0, null, false, new byte[0])
@@ -150,12 +147,9 @@ public class MalformedGifTest {
 				.build());
 	}
 
-	/**
-	 * Current behavior, likely a bug: decoding stops at the 0×0 frame, so the following frame is never drawn.
-	 */
 	@Test
 	public void zeroSizedFirstFrame() {
-		assertOutcome("2x1 loops=1 duration=200 comment=null frames=[RR, RR] errors=NO_ERROR,NO_ERROR", gif(2, 1, RGBW)
+		assertOutcome("2x1 loops=1 duration=200 comment=null frames=[RR, GG] errors=NO_ERROR,NO_ERROR", gif(2, 1, RGBW)
 				.image(0, 0, 0, 0, null, false, new byte[0])
 				.image(0, 0, 2, 1, 1)
 				.trailer()
