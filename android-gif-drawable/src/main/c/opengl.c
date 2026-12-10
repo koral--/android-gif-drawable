@@ -103,11 +103,16 @@ static void stopDecoderThread(JNIEnv *env, TexImageDescriptor *texImageDescripto
 	if (texImageDescriptor->eventPollFd.fd == -1) {
 		return;
 	}
-	if (close(texImageDescriptor->eventPollFd.fd) != 0 && errno != EINTR) {
-		throwException(env, RUNTIME_EXCEPTION_ERRNO, "Eventfd close failed ");
+	// closing the descriptor would not wake up poll() waiting on it
+	const uint64_t stopRequest = 1;
+	if (write(texImageDescriptor->eventPollFd.fd, &stopRequest, sizeof(stopRequest)) != sizeof(stopRequest)) {
+		throwException(env, RUNTIME_EXCEPTION_ERRNO, "Eventfd write failed ");
 	}
 	errno = pthread_join(texImageDescriptor->slurpThread, NULL);
 	THROW_ON_NONZERO_RESULT(errno, "Slurp thread join failed ");
+	if (close(texImageDescriptor->eventPollFd.fd) != 0 && errno != EINTR) {
+		throwException(env, RUNTIME_EXCEPTION_ERRNO, "Eventfd close failed ");
+	}
 
 	texImageDescriptor->eventPollFd.fd = -1;
 }

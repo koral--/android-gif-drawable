@@ -103,6 +103,26 @@ public class GifTexImage2DTest {
 		}
 	}
 
+	/**
+	 * Once a finite animation is completed the decoder thread waits without a timeout, closing its eventfd did not wake it up.
+	 */
+	@Test(timeout = 10000)
+	public void stopDecoderThreadAfterAnimationCompleted() throws Exception {
+		final byte[] gif = GifBuilder.gif(1, 1, new int[]{DecodedGif.RED, DecodedGif.GREEN})
+				.netscapeLoop(1)
+				.graphicControl(GifBuilder.DISPOSAL_NONE, 2, GifBuilder.NO_TRANSPARENCY)
+				.image(0, 0, 1, 1, 0)
+				.graphicControl(GifBuilder.DISPOSAL_NONE, 2, GifBuilder.NO_TRANSPARENCY)
+				.image(0, 0, 1, 1, 1)
+				.trailer()
+				.build();
+		final GifTexImage2D texImage = new GifTexImage2D(new InputSource.ByteArraySource(gif), null);
+		texImage.startDecoderThread();
+		Thread.sleep(500);
+		texImage.stopDecoderThread();
+		texImage.recycle();
+	}
+
 	private static final class OffscreenGl {
 		private final int width;
 		private final int height;
