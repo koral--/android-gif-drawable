@@ -210,6 +210,25 @@ public class GifRenderingTest {
 		assertArrayEquals(new String[]{"RRR", "RGR", "BBR"}, decode(gif).frames);
 	}
 
+	/**
+	 * The canvas restored after a frame disposed to previous is the one left by the disposal of the frame before it,
+	 * also when that disposal is skipped as the frame disposed to previous is opaque and covers the one before it.
+	 */
+	@Test
+	public void disposalPreviousRestoresCanvasAfterDisposalOfFrameBefore() throws Exception {
+		final byte[] gif = gif(2, 1, RGBW)
+				.graphicControl(DISPOSAL_BACKGROUND, 10, NO_TRANSPARENCY)
+				.image(0, 0, 2, 1, 0)
+				.graphicControl(DISPOSAL_PREVIOUS, 10, NO_TRANSPARENCY)
+				.image(0, 0, 2, 1, 1)
+				.graphicControl(DISPOSAL_NONE, 10, 3)
+				.image(0, 0, 2, 1, null, false, new byte[]{3, 2})
+				.trailer()
+				.build();
+
+		assertArrayEquals(new String[]{"RR", "GG", ".B"}, decode(gif).frames);
+	}
+
 	@Test
 	public void interlacedImageIsDeinterlaced() throws Exception {
 		final String[] image = {"R", "G", "B", "W", "R", "G", "B", "W", "R", "G"};

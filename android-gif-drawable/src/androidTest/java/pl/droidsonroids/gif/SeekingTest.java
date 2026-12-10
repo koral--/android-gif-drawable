@@ -84,11 +84,11 @@ public class SeekingTest {
 	}
 
 	/**
-	 * Frame 1 covers the screen and is disposed to background, but frame 2 is opaque and covers it, so the disposal is
-	 * skipped and frame 2 disposed to previous restores frame 1 drawn over frame 0.
+	 * Frame 1 covers the screen and is disposed to background. Frame 2 is opaque and covers it, but is disposed to
+	 * previous, i.e. to the canvas after frame 1 was disposed, which does not depend on frame 0.
 	 */
 	@Test
-	public void opaqueFrameDisposedToPreviousFollowingDisposalToBackgroundIsNotKeyFrame() throws Exception {
+	public void opaqueFrameDisposedToPreviousFollowingDisposalToBackgroundIsKeyFrame() throws Exception {
 		final byte[] bytes = gif(2, 1, RGBW)
 				.graphicControl(DISPOSAL_NONE, 10, NO_TRANSPARENCY)
 				.image(0, 0, 2, 1, 1)
@@ -100,7 +100,7 @@ public class SeekingTest {
 				.image(0, 0, 1, 1, 0)
 				.trailer()
 				.build();
-		assertSeekingMatchesRenderingInOrder(bytes, "GG BG WW RG");
+		assertSeekingMatchesRenderingInOrder(bytes, "GG BG WW R.");
 	}
 
 	/**
