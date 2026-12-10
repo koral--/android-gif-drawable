@@ -297,12 +297,19 @@ Java_pl_droidsonroids_gif_GifInfoHandle_openStream(JNIEnv *env, jclass __unused 
 #ifdef DEBUG
         (*env)->ExceptionDescribe(env);
 #endif
+        DGifCloseFile(descriptor.GifFileIn);
         (*env)->DeleteGlobalRef(env, container->stream);
         (*env)->DeleteGlobalRef(env, container->buffer);
         free(container);
         return NULL_GIF_INFO;
     } else {
         GifInfo *info = createGifInfo(&descriptor, env);
+        if (info == NULL) {
+            (*env)->DeleteGlobalRef(env, container->stream);
+            (*env)->DeleteGlobalRef(env, container->buffer);
+            free(container);
+            return NULL_GIF_INFO;
+        }
         container->markCalled = true;
         container->bufferPosition = 0;
         return (jlong) (intptr_t) info;
