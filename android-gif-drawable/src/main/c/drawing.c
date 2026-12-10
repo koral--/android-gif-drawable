@@ -102,7 +102,8 @@ static inline void disposeFrameIfNeeded(argb *bm, GifInfo *info) {
 	SavedImage *cur = &fGif->SavedImages[info->currentIndex - 1];
 	SavedImage *next = &fGif->SavedImages[info->currentIndex];
 	// We can skip disposal process if next frame is not transparent
-	// and completely covers current area, unless some rows of next frame were not decoded
+	// and completely covers current area, unless some rows of next frame were not decoded or the canvas is saved
+	// for its disposal to previous
 	uint_fast8_t curDisposal = info->controlBlock[info->currentIndex - 1].DisposalMode;
 	bool nextTrans = info->controlBlock[info->currentIndex].TransparentColor != NO_TRANSPARENT_COLOR;
 	uint_fast8_t nextDisposal = info->controlBlock[info->currentIndex].DisposalMode;
@@ -115,7 +116,7 @@ static inline void disposeFrameIfNeeded(argb *bm, GifInfo *info) {
 		}
 	}
 
-	if (nextTrans || !checkIfCover(next, cur) || !isFrameFullyDecoded(info)) {
+	if (nextTrans || nextDisposal == DISPOSE_PREVIOUS || !checkIfCover(next, cur) || !isFrameFullyDecoded(info)) {
 		if (curDisposal == DISPOSE_BACKGROUND || (info->currentIndex == 1 && curDisposal == DISPOSE_PREVIOUS)) {// restore to background (under this image) color
 			uint32_t *dst = (uint32_t *) GET_ADDR(bm, info->stride, cur->ImageDesc.Left, cur->ImageDesc.Top);
 			uint_fast16_t copyHeight = cur->ImageDesc.Height;

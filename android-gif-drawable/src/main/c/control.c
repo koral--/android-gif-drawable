@@ -59,15 +59,15 @@ uint_fast32_t seek(GifInfo *info, uint_fast32_t desiredIndex, void *pixels) {
 		const GifImageDesc imageDesc = info->gifFilePtr->SavedImages[i].ImageDesc;
 		const GifImageDesc previousImageDesc = info->gifFilePtr->SavedImages[i - 1].ImageDesc;
 		const GraphicsControlBlock controlBlock = info->controlBlock[i];
+		// an opaque frame covering the screen hides the skipped frames, unless it is disposed to previous, i.e. to the
+		// canvas drawn by them
 		if (gifFilePtr->SWidth == imageDesc.Width && gifFilePtr->SHeight == imageDesc.Height
-		    && controlBlock.TransparentColor == NO_TRANSPARENT_COLOR) {
-			// disposal to previous restores the canvas under this frame, drawn by the skipped frames
-			if (controlBlock.DisposalMode != DISPOSE_PREVIOUS) {
-				break;
-			}
-		} else if (gifFilePtr->SWidth == previousImageDesc.Width && gifFilePtr->SHeight == previousImageDesc.Height
-		           && info->controlBlock[i - 1].DisposalMode == DISPOSE_BACKGROUND) {
-			// the previous frame is drawn first, its disposal clears the canvas as this frame does not cover it opaquely
+		    && controlBlock.TransparentColor == NO_TRANSPARENT_COLOR && controlBlock.DisposalMode != DISPOSE_PREVIOUS) {
+			break;
+		}
+		// the previous frame is drawn first, its disposal clears the canvas, unless this frame hides it anyway
+		if (gifFilePtr->SWidth == previousImageDesc.Width && gifFilePtr->SHeight == previousImageDesc.Height
+		    && info->controlBlock[i - 1].DisposalMode == DISPOSE_BACKGROUND) {
 			break;
 		}
 	}
