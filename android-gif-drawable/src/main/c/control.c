@@ -56,13 +56,18 @@ uint_fast32_t seek(GifInfo *info, uint_fast32_t desiredIndex, void *pixels) {
 	uint_fast32_t i;
 	for (i = desiredIndex; i > info->currentIndex; i--) {
 		const GifImageDesc imageDesc = info->gifFilePtr->SavedImages[i].ImageDesc;
-		if (gifFilePtr->SWidth == imageDesc.Width && gifFilePtr->SHeight == imageDesc.Height) {
-			const GraphicsControlBlock controlBlock = info->controlBlock[i];
-			if (controlBlock.TransparentColor == NO_TRANSPARENT_COLOR) {
-				break;
-			} else if (controlBlock.DisposalMode == DISPOSE_BACKGROUND) {
+		const GifImageDesc previousImageDesc = info->gifFilePtr->SavedImages[i - 1].ImageDesc;
+		const GraphicsControlBlock controlBlock = info->controlBlock[i];
+		if (gifFilePtr->SWidth == imageDesc.Width && gifFilePtr->SHeight == imageDesc.Height
+		    && controlBlock.TransparentColor == NO_TRANSPARENT_COLOR) {
+			// disposal to previous restores the canvas under this frame, drawn by the skipped frames
+			if (controlBlock.DisposalMode != DISPOSE_PREVIOUS) {
 				break;
 			}
+		} else if (gifFilePtr->SWidth == previousImageDesc.Width && gifFilePtr->SHeight == previousImageDesc.Height
+		           && info->controlBlock[i - 1].DisposalMode == DISPOSE_BACKGROUND) {
+			// the previous frame is drawn first, its disposal clears the canvas as this frame does not cover it opaquely
+			break;
 		}
 	}
 
