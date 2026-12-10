@@ -54,7 +54,8 @@ jobs:
       fail-fast: false
       matrix:
         # minSdk and targetSdk
-        api-level: [21, 36]
+        # SDK packages of API 37 are named android-37.0, quoted so YAML keeps the .0
+        api-level: [21, '37.0']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
