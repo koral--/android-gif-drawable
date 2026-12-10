@@ -5,6 +5,7 @@ import android.content.res.AssetFileDescriptor;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
+import android.os.ParcelFileDescriptor;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.view.Surface;
@@ -86,7 +87,16 @@ final class GifInfoHandle {
 	private static int getNativeFileDescriptor(FileDescriptor fileDescriptor, boolean closeOriginalDescriptor) throws GifIOException, ErrnoException {
 		try {
 			final int nativeFileDescriptor = createTempNativeFileDescriptor();
-			Os.dup2(fileDescriptor, nativeFileDescriptor);
+			try {
+				Os.dup2(fileDescriptor, nativeFileDescriptor);
+			} catch (ErrnoException e) {
+				try {
+					ParcelFileDescriptor.adoptFd(nativeFileDescriptor).close();
+				} catch (IOException ignored) {
+					//no-op
+				}
+				throw e;
+			}
 			return nativeFileDescriptor;
 		} finally {
 			if (closeOriginalDescriptor) {
