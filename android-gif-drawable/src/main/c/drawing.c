@@ -145,9 +145,10 @@ uint_fast32_t getFrameDuration(GifInfo *info) {
 	uint_fast32_t frameDuration = info->controlBlock[info->currentIndex].DelayTime;
 	if (++info->currentIndex >= info->gifFilePtr->ImageCount) {
 		if (info->loopCount == 0 || info->currentLoop + 1 < info->loopCount) {
-			if (info->rewindFunction(info) != 0)
+			if (info->rewindFunction(info) != 0) {
+				--info->currentIndex;
 				return 0;
-			else if (info->loopCount > 0)
+			} else if (info->loopCount > 0)
 				info->currentLoop++;
 			info->currentIndex = 0;
 		} else {
