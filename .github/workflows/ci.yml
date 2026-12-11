@@ -56,6 +56,10 @@ jobs:
         # minSdk and targetSdk
         # SDK packages of API 37 are named android-37.0, quoted so YAML keeps the .0
         api-level: [21, '37.0']
+        include:
+          # The API 37 image keeps the small default RAM of the AVD and does not finish booting with it, API 36 raises it to 2560 MB itself
+          - api-level: '37.0'
+            ram-size: 2560M
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,6 +79,7 @@ jobs:
           api-level: ${{ matrix.api-level }}
           target: default
           arch: x86_64
+          ram-size: ${{ matrix.ram-size }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           script: ./gradlew :android-gif-drawable:connectedCheck --stacktrace
