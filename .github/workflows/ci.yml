@@ -82,7 +82,8 @@ jobs:
           ram-size: ${{ matrix.ram-size }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: ./gradlew :android-gif-drawable:connectedCheck --stacktrace
+          # The log of the device goes to the uploaded reports, the report of a crashed test run has no stack trace
+          script: ./gradlew :android-gif-drawable:connectedCheck --stacktrace || { mkdir -p android-gif-drawable/build/reports/androidTests && adb logcat -d -b main,system,crash > android-gif-drawable/build/reports/androidTests/logcat.txt; exit 1; }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
