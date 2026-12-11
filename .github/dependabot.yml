@@ -13,6 +13,14 @@ updates:
         patterns:
           - '*'
 
+  - package-ecosystem: docker
+    # The base image of the fuzz target
+    directory: /.clusterfuzzlite
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
   - package-ecosystem: gradle
     directory: /
     schedule:
