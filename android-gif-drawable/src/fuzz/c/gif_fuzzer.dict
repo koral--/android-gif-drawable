@@ -1,0 +1,11 @@
+# Tokens of the GIF format, for libFuzzer
+"GIF87a"
+"GIF89a"
+# extension introducer with the graphic control, comment and application labels, image separator, trailer
+"\x21\xF9\x04"
+"\x21\xFE"
+"\x21\xFF\x0B"
+"\x2C"
+"\x3B"
+"NETSCAPE2.0"
+"ANIMEXTS1.0"
