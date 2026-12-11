@@ -1,5 +1,6 @@
 package pl.droidsonroids.gif;
 
+import android.os.Build;
 import android.os.SystemClock;
 import android.widget.FrameLayout;
 
@@ -17,6 +18,7 @@ import pl.droidsonroids.gif.test.R;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assume.assumeFalse;
 
 /**
  * Checks that GifTextureView renders on a thread only while it is attached to a window.
@@ -46,6 +48,11 @@ public class GifTextureViewTest {
 
 	@Test
 	public void renderThreadStopsOnDetachAndStartsAgainOnAttach() {
+		// The graphics driver of the x86_64 API 37 emulator image aborts the process when the surface of the view attached
+		// again is locked (GoldfishMapper::readFromHost: Assertion failed: !rcEnc->featureInfo()->hasReadColorBufferDma).
+		// The test passes on arm64 emulators of API 37 and on the other API levels.
+		assumeFalse("aborts in the graphics driver of x86_64 API 37 emulators",
+				Build.VERSION.SDK_INT == 37 && "ranchu".equals(Build.HARDWARE) && "x86_64".equals(Build.SUPPORTED_ABIS[0]));
 		try (ActivityScenario<TestActivity> scenario = ActivityScenario.launch(TestActivity.class)) {
 			final Set<Thread> threadsBefore = renderThreads();
 			final GifTextureView[] view = new GifTextureView[1];
