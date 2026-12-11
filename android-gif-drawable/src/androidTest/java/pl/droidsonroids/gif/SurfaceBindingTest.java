@@ -46,10 +46,12 @@ public class SurfaceBindingTest {
 	}
 
 	@After
-	public void tearDown() {
+	public void tearDown() throws InterruptedException {
 		handle.recycle();
-		imageReader.close();
+		// The listener reads images on the image thread, so the reader is closed only once that thread has ended
 		imageThread.quitSafely();
+		imageThread.join();
+		imageReader.close();
 	}
 
 	/**
