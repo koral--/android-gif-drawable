@@ -1,41 +1,23 @@
 #### 1.2.33
 - 2026-12-11 - [commits](https://github.com/koral--/android-gif-drawable/compare/v1.2.32...v1.2.33)
-- Bump the test group with 3 updates by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/883
-- Update NDK to r30, build with the catalog's CMake version by @koral-- in https://github.com/koral--/android-gif-drawable/pull/890
-- Bump the other group across 1 directory with 5 updates by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/895
-- Bump the github-actions group across 1 directory with 3 updates by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/897
-- Bump the build group with 3 updates by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/896
-- Bump gradle/actions/wrapper-validation from 6.4.0 to 6.4.1 in /.github/actions/setup-android in the github-actions group across 1 directory by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/899
-- Bump the build group with 2 updates by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/898
-- Bump the github-actions group across 2 directories with 4 updates by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/900
-- Bump gradle-wrapper from 9.8.2 to 9.9.1 in the build group by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/901
-- Bump org.robolectric:robolectric from 4.17 to 4.18.1 in the test group by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/904
-- Bump the build group with 3 updates by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/902
-- Bump the github-actions group across 2 directories with 2 updates by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/903
-- Bump the github-actions group across 1 directory with 3 updates by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/906
-- Bump org.mockito:mockito-core from 5.24.0 to 5.25.0 in the test group by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/905
-- Ignore .DS_Store, enable parallel IDE sync by @koral-- in https://github.com/koral--/android-gif-drawable/pull/907
-- Bump actions/setup-node from 7.1.0 to 7.2.0 in the github-actions group across 1 directory by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/909
-- Bump the build group with 2 updates by @dependabot[bot] in https://github.com/koral--/android-gif-drawable/pull/910
-- Fix GIFs with a NETSCAPE extension without the loop count by @koral-- in https://github.com/koral--/android-gif-drawable/pull/911
-- Compute the surface buffer size without int overflow by @koral-- in https://github.com/koral--/android-gif-drawable/pull/921
-- Stop copying the frame when unbinding a surface by @koral-- in https://github.com/koral--/android-gif-drawable/pull/922
-- Run GifTextureView's render thread only while the view is attached by @koral-- in https://github.com/koral--/android-gif-drawable/pull/923
-- Draw the offscreen renderer sample on one thread by @koral-- in https://github.com/koral--/android-gif-drawable/pull/924
-- Fix crashes and leaks in the sample app by @koral-- in https://github.com/koral--/android-gif-drawable/pull/925
-- Read malformed graphic control extensions leniently by @koral-- in https://github.com/koral--/android-gif-drawable/pull/912
-- Draw frames following a 0x0 frame by @koral-- in https://github.com/koral--/android-gif-drawable/pull/913
-- Release sources when opening them fails by @koral-- in https://github.com/koral--/android-gif-drawable/pull/919
-- Choose seek key frames by the disposal of the frame before them by @koral-- in https://github.com/koral--/android-gif-drawable/pull/916
-- Keep frame index in range when rewinding fails by @koral-- in https://github.com/koral--/android-gif-drawable/pull/918
-- Stop reading past the end of input streams by @koral-- in https://github.com/koral--/android-gif-drawable/pull/914
-- Crop frames to the logical screen by @koral-- in https://github.com/koral--/android-gif-drawable/pull/915
-- Restore the disposed canvas after frames disposed to previous by @koral-- in https://github.com/koral--/android-gif-drawable/pull/917
-- Fix races between GifTexImage2D seeking and its decoder thread by @koral-- in https://github.com/koral--/android-gif-drawable/pull/920
-- Grant write access only to the prepare release job by @koral-- in https://github.com/koral--/android-gif-drawable/pull/927
-- Close the ImageReader of SurfaceBindingTest after its listener thread ends by @koral-- in https://github.com/koral--/android-gif-drawable/pull/926
-- Update build, CI and sample versions, target API 37 by @koral-- in https://github.com/koral--/android-gif-drawable/pull/908
-- Fuzz the native decoder with ClusterFuzzLite on pull requests by @koral-- in https://github.com/koral--/android-gif-drawable/pull/928
+- Fix GIFs with a NETSCAPE extension without the loop count [(#911)](https://github.com/koral--/android-gif-drawable/pull/911)
+- Read malformed graphic control extensions leniently [(#912)](https://github.com/koral--/android-gif-drawable/pull/912)
+- Draw the frames following a 0x0 frame [(#913)](https://github.com/koral--/android-gif-drawable/pull/913)
+- Stop reading past the end of input streams [(#914)](https://github.com/koral--/android-gif-drawable/pull/914)
+- Crop frames exceeding the logical screen [(#915)](https://github.com/koral--/android-gif-drawable/pull/915)
+- Choose seek key frames by the disposal of the frame before them [(#916)](https://github.com/koral--/android-gif-drawable/pull/916)
+- Restore the disposed canvas after frames disposed to previous [(#917)](https://github.com/koral--/android-gif-drawable/pull/917)
+- Keep the frame index in range when rewinding the input fails [(#918)](https://github.com/koral--/android-gif-drawable/pull/918)
+- Release the input stream and its buffer when opening it fails, fixes [(#874)](https://github.com/koral--/android-gif-drawable/issues/874), thanks @Fuyugithub for reporting [(#919)](https://github.com/koral--/android-gif-drawable/pull/919)
+- Close the original file descriptor also when duplicating it fails, and document that the library closes the sources passed to it, fixes [(#875)](https://github.com/koral--/android-gif-drawable/issues/875), thanks @Fuyugithub for reporting
+- Fix races between `GifTexImage2D` seeking and its decoder thread [(#920)](https://github.com/koral--/android-gif-drawable/pull/920)
+- Compute the surface buffer size without int overflow [(#921)](https://github.com/koral--/android-gif-drawable/pull/921)
+- Stop copying the frame when unbinding a surface [(#922)](https://github.com/koral--/android-gif-drawable/pull/922)
+- Run the render thread of `GifTextureView` only while the view is attached [(#923)](https://github.com/koral--/android-gif-drawable/pull/923)
+- Update NDK to r30 [(#890)](https://github.com/koral--/android-gif-drawable/pull/890)
+- Update compile and target SDK to 37, update build dependency versions [(#908)](https://github.com/koral--/android-gif-drawable/pull/908)
+- Fuzz the native decoder with ClusterFuzzLite on pull requests [(#928)](https://github.com/koral--/android-gif-drawable/pull/928)
+- Fix crashes and leaks in the sample app [(#924)](https://github.com/koral--/android-gif-drawable/pull/924), [(#925)](https://github.com/koral--/android-gif-drawable/pull/925)
 
 #### 1.2.32
 - 2026-06-18 - [commits](https://github.com/koral--/android-gif-drawable/compare/v1.2.31...v1.2.32)
