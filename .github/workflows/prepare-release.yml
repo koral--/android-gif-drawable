@@ -9,7 +9,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: prepare-release
@@ -20,6 +20,9 @@ jobs:
     name: Prepare release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      # Generating the release notes and pushing the release branch
+      contents: write
     env:
       VERSION: ${{ inputs.version }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
