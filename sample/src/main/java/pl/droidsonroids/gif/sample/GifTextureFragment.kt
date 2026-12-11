@@ -14,8 +14,17 @@ class GifTextureFragment : Fragment() {
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
 		super.onViewCreated(view, savedInstanceState)
-		if (!view.findViewById<GifTextureView>(R.id.gifTextureView).isHardwareAccelerated) {
-			view.findViewById<View>(R.id.textTextureViewStub).visibility = View.VISIBLE
-		}
+		// isHardwareAccelerated is false until the view is attached to a window
+		view.findViewById<GifTextureView>(R.id.gifTextureView).addOnAttachStateChangeListener(
+				object : View.OnAttachStateChangeListener {
+					override fun onViewAttachedToWindow(v: View) {
+						v.removeOnAttachStateChangeListener(this)
+						if (!v.isHardwareAccelerated) {
+							view.findViewById<View>(R.id.textTextureViewStub).visibility = View.VISIBLE
+						}
+					}
+
+					override fun onViewDetachedFromWindow(v: View) = Unit
+				})
 	}
 }
