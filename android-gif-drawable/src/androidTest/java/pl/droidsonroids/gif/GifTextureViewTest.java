@@ -1,5 +1,6 @@
 package pl.droidsonroids.gif;
 
+import android.graphics.SurfaceTexture;
 import android.os.Build;
 import android.os.SystemClock;
 import android.widget.FrameLayout;
@@ -18,7 +19,10 @@ import pl.droidsonroids.gif.test.R;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 
 /**
  * Checks that GifTextureView renders on a thread only while it is attached to a window.
@@ -75,6 +79,33 @@ public class GifTextureViewTest {
 			final Set<Thread> secondThreads = awaitRenderThreads(threadsBefore, 1);
 			assertEquals(1, secondThreads.size());
 			assertNotEquals(firstThreads, secondThreads);
+		}
+	}
+
+	@Test
+	public void surfaceTextureIsReleasedOnDetach() {
+		assumeTrue("SurfaceTexture.isReleased() needs API 26", Build.VERSION.SDK_INT >= Build.VERSION_CODES.O);
+		try (ActivityScenario<TestActivity> scenario = ActivityScenario.launch(TestActivity.class)) {
+			final GifTextureView[] view = new GifTextureView[1];
+			final FrameLayout[] container = new FrameLayout[1];
+			scenario.onActivity(activity -> {
+				container[0] = new FrameLayout(activity);
+				activity.setContentView(container[0]);
+				view[0] = new GifTextureView(activity);
+				view[0].setInputSource(new InputSource.ResourcesSource(
+						InstrumentationRegistry.getInstrumentation().getContext().getResources(), R.raw.test));
+				container[0].addView(view[0]);
+			});
+			final SurfaceTexture[] surfaceTexture = new SurfaceTexture[1];
+			final long deadline = SystemClock.uptimeMillis() + TIMEOUT_MILLIS;
+			do {
+				SystemClock.sleep(20);
+				scenario.onActivity(activity -> surfaceTexture[0] = view[0].getSurfaceTexture());
+			} while (surfaceTexture[0] == null && SystemClock.uptimeMillis() < deadline);
+			assertNotNull(surfaceTexture[0]);
+
+			scenario.onActivity(activity -> container[0].removeView(view[0]));
+			assertTrue(surfaceTexture[0].isReleased());
 		}
 	}
 

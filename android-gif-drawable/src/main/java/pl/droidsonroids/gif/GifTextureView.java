@@ -330,12 +330,9 @@ public class GifTextureView extends TextureView {
 
 	@Override
 	protected void onDetachedFromWindow() {
+		// Without a listener, TextureView releases the SurfaceTexture itself once it has detached its layer from it
 		mRenderThread.dispose(this, null);
 		super.onDetachedFromWindow();
-		final SurfaceTexture surfaceTexture = getSurfaceTexture();
-		if (surfaceTexture != null) {
-			surfaceTexture.release();
-		}
 	}
 
 	/**
