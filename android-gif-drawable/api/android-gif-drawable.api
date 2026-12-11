@@ -265,6 +265,7 @@ public class pl/droidsonroids/gif/GifTextureView : android/view/TextureView {
 	public fun getScaleType ()Landroid/widget/ImageView$ScaleType;
 	public fun getSurfaceTextureListener ()Landroid/view/TextureView$SurfaceTextureListener;
 	public fun getTransform (Landroid/graphics/Matrix;)Landroid/graphics/Matrix;
+	protected fun onAttachedToWindow ()V
 	protected fun onDetachedFromWindow ()V
 	public fun onRestoreInstanceState (Landroid/os/Parcelable;)V
 	public fun onSaveInstanceState ()Landroid/os/Parcelable;
