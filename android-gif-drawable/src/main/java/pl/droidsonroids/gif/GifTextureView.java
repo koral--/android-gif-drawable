@@ -97,9 +97,6 @@ public class GifTextureView extends TextureView {
 		}
 		if (!isInEditMode()) {
 			mRenderThread = new RenderThread(this);
-			if (mInputSource != null) {
-				mRenderThread.start();
-			}
 		}
 	}
 
@@ -157,6 +154,7 @@ public class GifTextureView extends TextureView {
 	private static class RenderThread extends Thread implements SurfaceTextureListener {
 
 		final ConditionVariable isSurfaceValid = new ConditionVariable();
+		private final Object mDisposeLock = new Object();
 		private GifInfoHandle mGifInfoHandle = new GifInfoHandle();
 		private IOException mIOException;
 		long[] mSavedState;
@@ -169,39 +167,9 @@ public class GifTextureView extends TextureView {
 
 		@Override
 		public void run() {
-			try {
-				final GifTextureView gifTextureView = mGifTextureViewReference.get();
-				if (gifTextureView == null) {
-					return;
-				}
-				mGifInfoHandle = gifTextureView.mInputSource.open();
-				mGifInfoHandle.setOptions((char) 1, gifTextureView.isOpaque());
-				if (gifTextureView.viewAttributes.mLoopCount >= 0) {
-					mGifInfoHandle.setLoopCount(gifTextureView.viewAttributes.mLoopCount);
-				}
-			} catch (IOException ex) {
-				mIOException = ex;
+			if (!prepare()) {
 				return;
 			}
-
-			final GifTextureView gifTextureView = mGifTextureViewReference.get();
-			if (gifTextureView == null) {
-				mGifInfoHandle.recycle();
-				return;
-			}
-
-			gifTextureView.setSuperSurfaceTextureListener(this);
-			final boolean isSurfaceAvailable = gifTextureView.isAvailable();
-			isSurfaceValid.set(isSurfaceAvailable);
-			if (isSurfaceAvailable) {
-				gifTextureView.post(new Runnable() {
-					@Override
-					public void run() {
-						gifTextureView.updateTextureViewSize(mGifInfoHandle);
-					}
-				});
-			}
-			mGifInfoHandle.setSpeedFactor(gifTextureView.mSpeedFactor);
 
 			while (!isInterrupted()) {
 				try {
@@ -227,6 +195,56 @@ public class GifTextureView extends TextureView {
 			}
 			mGifInfoHandle.recycle();
 			mGifInfoHandle = new GifInfoHandle();
+		}
+
+		/**
+		 * Opens the source and starts listening to the surface of the view. It is a method of its own so that no local
+		 * variable of {@link #run()} keeps the view reachable while the thread waits for the surface.
+		 *
+		 * @return whether to render
+		 */
+		private boolean prepare() {
+			try {
+				final GifTextureView gifTextureView = mGifTextureViewReference.get();
+				if (gifTextureView == null) {
+					return false;
+				}
+				mGifInfoHandle = gifTextureView.mInputSource.open();
+				mGifInfoHandle.setOptions((char) 1, gifTextureView.isOpaque());
+				if (gifTextureView.viewAttributes.mLoopCount >= 0) {
+					mGifInfoHandle.setLoopCount(gifTextureView.viewAttributes.mLoopCount);
+				}
+			} catch (IOException ex) {
+				mIOException = ex;
+				return false;
+			}
+
+			final GifTextureView gifTextureView = mGifTextureViewReference.get();
+			if (gifTextureView == null) {
+				mGifInfoHandle.recycle();
+				return false;
+			}
+
+			synchronized (mDisposeLock) {
+				// a disposed thread must not take the listener over from the one which replaced it
+				if (isInterrupted()) {
+					mGifInfoHandle.recycle();
+					return false;
+				}
+				gifTextureView.setSuperSurfaceTextureListener(this);
+			}
+			final boolean isSurfaceAvailable = gifTextureView.isAvailable();
+			isSurfaceValid.set(isSurfaceAvailable);
+			if (isSurfaceAvailable) {
+				gifTextureView.post(new Runnable() {
+					@Override
+					public void run() {
+						gifTextureView.updateTextureViewSize(mGifInfoHandle);
+					}
+				});
+			}
+			mGifInfoHandle.setSpeedFactor(gifTextureView.mSpeedFactor);
+			return true;
 		}
 
 		@Override
@@ -257,12 +275,14 @@ public class GifTextureView extends TextureView {
 		}
 
 		void dispose(@NonNull final GifTextureView gifTextureView, @Nullable final PlaceholderDrawListener drawer) {
-			isSurfaceValid.close();
-			final SurfaceTextureListener listener =
-					drawer != null ? new PlaceholderDrawingSurfaceTextureListener(drawer) : null;
-			gifTextureView.setSuperSurfaceTextureListener(listener);
-			mGifInfoHandle.postUnbindSurface();
-			interrupt();
+			synchronized (mDisposeLock) {
+				isSurfaceValid.close();
+				final SurfaceTextureListener listener =
+						drawer != null ? new PlaceholderDrawingSurfaceTextureListener(drawer) : null;
+				gifTextureView.setSuperSurfaceTextureListener(listener);
+				mGifInfoHandle.postUnbindSurface();
+				interrupt();
+			}
 		}
 	}
 
@@ -285,6 +305,27 @@ public class GifTextureView extends TextureView {
 			super.setOpaque(opaque);
 			setInputSource(mInputSource);
 		}
+	}
+
+	@Override
+	protected void onAttachedToWindow() {
+		super.onAttachedToWindow();
+		startRenderThread();
+	}
+
+	/**
+	 * Starts rendering the source. The render thread waits for the surface, which only an attached view gets, and only
+	 * detaching or a new source stops it, so it runs only while the view is attached. A thread that already ran before
+	 * the view was detached is replaced, as a thread can't be started again.
+	 */
+	private synchronized void startRenderThread() {
+		if (mRenderThread == null || mInputSource == null) {
+			return;
+		}
+		if (mRenderThread.getState() != Thread.State.NEW) {
+			mRenderThread = new RenderThread(this);
+		}
+		mRenderThread.start();
 	}
 
 	@Override
@@ -324,10 +365,10 @@ public class GifTextureView extends TextureView {
 		}
 		mInputSource = inputSource;
 		mRenderThread = new RenderThread(this);
-		if (inputSource != null) {
-			mRenderThread.start();
-		} else {
+		if (inputSource == null) {
 			clearSurface();
+		} else if (isAttachedToWindow()) {
+			mRenderThread.start();
 		}
 	}
 
