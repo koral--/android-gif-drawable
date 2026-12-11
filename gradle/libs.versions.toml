@@ -9,7 +9,7 @@ ndk = "30.0.16248370"
 cmake = "4.1.2"
 
 androidGradlePlugin = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 mavenPublishPlugin = "0.37.0"
 binaryCompatibilityValidator = "0.18.2"
 
