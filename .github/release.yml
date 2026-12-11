@@ -2,6 +2,7 @@ changelog:
   exclude:
     labels:
       - ignore-for-release
+    # Logins of the bot accounts, with the [bot] suffix, otherwise their pull requests are listed
     authors:
-      - dependabot
-      - renovate
+      - dependabot[bot]
+      - renovate[bot]
