@@ -97,6 +97,17 @@ static bool checkIfCover(const SavedImage *target, const SavedImage *covered) {
 	          <= target->ImageDesc.Top + target->ImageDesc.Height;
 }
 
+// Copies the area of the logical screen, frames are cropped to it. The buffer drawn into may change between calls,
+// e.g. GifDecoder takes one on each seek, so the canvas saved for disposal to previous has its own stride: the width of
+// the screen.
+static void copyCanvas(argb *dst, const size_t dstStride, const argb *src, const size_t srcStride, const GifFileType *fGif) {
+	const size_t rowSize = fGif->SWidth * sizeof(argb);
+	GifWord y;
+	for (y = 0; y < fGif->SHeight; y++, dst += dstStride, src += srcStride) {
+		memcpy(dst, src, rowSize);
+	}
+}
+
 static inline void disposeFrameIfNeeded(argb *bm, GifInfo *info) {
 	GifFileType *fGif = info->gifFilePtr;
 	SavedImage *cur = &fGif->SavedImages[info->currentIndex - 1];
@@ -109,7 +120,7 @@ static inline void disposeFrameIfNeeded(argb *bm, GifInfo *info) {
 	uint_fast8_t nextDisposal = info->controlBlock[info->currentIndex].DisposalMode;
 
 	if ((curDisposal == DISPOSE_PREVIOUS || nextDisposal == DISPOSE_PREVIOUS) && info->backupPtr == NULL) {
-		info->backupPtr = calloc(info->stride * fGif->SHeight, sizeof(argb));
+		info->backupPtr = calloc(fGif->SWidth * fGif->SHeight, sizeof(argb));
 		if (!info->backupPtr) {
 			info->gifFilePtr->Error = D_GIF_ERR_NOT_ENOUGH_MEM; //TODO throw OOME
 			return;
@@ -125,13 +136,13 @@ static inline void disposeFrameIfNeeded(argb *bm, GifInfo *info) {
 				dst += info->stride;
 			}
 		} else if (curDisposal == DISPOSE_PREVIOUS) {// restore to previous
-			memcpy(bm, info->backupPtr, info->stride * fGif->SHeight * sizeof(argb));
+			copyCanvas(bm, info->stride, info->backupPtr, fGif->SWidth, fGif);
 		}
 	}
 
 	// Save current image if next frame's disposal method == DISPOSE_PREVIOUS
 	if (nextDisposal == DISPOSE_PREVIOUS) {
-		memcpy(info->backupPtr, bm, info->stride * fGif->SHeight * sizeof(argb));
+		copyCanvas(info->backupPtr, fGif->SWidth, bm, info->stride, fGif);
 	}
 }
 
