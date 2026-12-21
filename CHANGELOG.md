@@ -1,3 +1,9 @@
+#### 1.2.34
+- 2026-12-21 - [commits](https://github.com/koral--/android-gif-drawable/compare/v1.2.33...v1.2.34)
+- Exclude the bot pull requests from generated release notes by @koral-- in https://github.com/koral--/android-gif-drawable/pull/930
+- chore: migrate funding and security policy from Tidelift to GitHub by @koral-- in https://github.com/koral--/android-gif-drawable/pull/934
+- Fix the canvas saved for disposal to previous with buffers of other widths by @koral-- in https://github.com/koral--/android-gif-drawable/pull/936
+
 #### 1.2.33
 - 2026-12-11 - [commits](https://github.com/koral--/android-gif-drawable/compare/v1.2.32...v1.2.33)
 - Fix GIFs with a NETSCAPE extension without the loop count [(#911)](https://github.com/koral--/android-gif-drawable/pull/911)
