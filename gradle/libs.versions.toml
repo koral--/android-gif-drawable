@@ -6,7 +6,7 @@ minSdk = "21"
 sampleMinSdk = "23"
 # Also installed on CI by .github/actions/setup-android
 ndk = "30.0.16248370"
-cmake = "4.1.2"
+cmake = "4.4.5"
 
 androidGradlePlugin = "9.5.3"
 kotlin = "2.5.0"
