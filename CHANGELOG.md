@@ -1,8 +1,9 @@
 #### 1.2.34
 - 2026-12-21 - [commits](https://github.com/koral--/android-gif-drawable/compare/v1.2.33...v1.2.34)
-- Exclude the bot pull requests from generated release notes by @koral-- in https://github.com/koral--/android-gif-drawable/pull/930
-- chore: migrate funding and security policy from Tidelift to GitHub by @koral-- in https://github.com/koral--/android-gif-drawable/pull/934
-- Fix the canvas saved for disposal to previous with buffers of other widths by @koral-- in https://github.com/koral--/android-gif-drawable/pull/936
+- Fix out-of-bounds memory access when `GifDecoder` seeks with buffers of different widths in GIFs with frames disposed to previous, [GHSA-wprx-mw5w-wr24](https://github.com/koral--/android-gif-drawable/security/advisories/GHSA-wprx-mw5w-wr24), thanks @0xGenesi for reporting [(#936)](https://github.com/koral--/android-gif-drawable/pull/936)
+- Move funding to GitHub Sponsors and security reports to GitHub private vulnerability reporting [(#934)](https://github.com/koral--/android-gif-drawable/pull/934)
+- Exclude the bot pull requests from generated release notes [(#930)](https://github.com/koral--/android-gif-drawable/pull/930)
+- Update build dependency versions [(#932)](https://github.com/koral--/android-gif-drawable/pull/932), [(#933)](https://github.com/koral--/android-gif-drawable/pull/933)
 
 #### 1.2.33
 - 2026-12-11 - [commits](https://github.com/koral--/android-gif-drawable/compare/v1.2.32...v1.2.33)
