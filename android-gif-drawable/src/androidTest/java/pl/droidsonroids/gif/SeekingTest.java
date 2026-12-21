@@ -104,6 +104,56 @@ public class SeekingTest {
 	}
 
 	/**
+	 * {@link GifDecoder} takes a buffer on each seek, so the canvas saved for disposal to previous may come from a buffer
+	 * of another width than the one it is restored to. Rows of the saved canvas must land on the same rows of the GIF.
+	 */
+	@Test
+	public void disposalToPreviousRestoresCanvasToWiderBuffer() throws Exception {
+		assertSeekingWithBufferWidths(new int[]{2, 5}, new int[]{1, 2}, "WW WW WW", "WR GG BB");
+		// the canvas is saved again into the snapshot made for the narrower buffer
+		assertSeekingWithBufferWidths(new int[]{2, 5, 5}, new int[]{1, 1, 2}, "WW WW WW", "WW WW WW", "WR GG BB");
+	}
+
+	@Test
+	public void disposalToPreviousRestoresCanvasToNarrowerBuffer() throws Exception {
+		assertSeekingWithBufferWidths(new int[]{5, 2}, new int[]{1, 2}, "WW WW WW", "WR GG BB");
+	}
+
+	/**
+	 * Seeks one {@link GifDecoder} with buffers of the given widths, as tall as the GIF, to the given frames, and
+	 * compares the area of the GIF in each buffer, rows separated by spaces. The GIF has rows of different colors drawn
+	 * by frame 0, frame 1 covers them and is disposed to previous, frame 2 draws one pixel.
+	 */
+	private static void assertSeekingWithBufferWidths(final int[] widths, final int[] frames, final String... expected) throws Exception {
+		final byte[] bytes = gif(2, 3, RGBW)
+				.graphicControl(DISPOSAL_NONE, 10, NO_TRANSPARENCY)
+				.image(0, 0, 2, 3, null, false, DecodedGif.indices("RGBW", "RR", "GG", "BB"))
+				.graphicControl(DISPOSAL_PREVIOUS, 10, NO_TRANSPARENCY)
+				.image(0, 0, 2, 3, 3)
+				.graphicControl(DISPOSAL_NONE, 10, NO_TRANSPARENCY)
+				.image(0, 0, 1, 1, 3)
+				.trailer()
+				.build();
+		final GifDecoder decoder = new GifDecoder(new InputSource.ByteArraySource(bytes));
+		final StringBuilder actual = new StringBuilder();
+		try {
+			for (int i = 0; i < widths.length; i++) {
+				final Bitmap buffer = Bitmap.createBitmap(widths[i], 3, Bitmap.Config.ARGB_8888);
+				decoder.seekToFrame(frames[i], buffer);
+				final Bitmap gifArea = Bitmap.createBitmap(buffer, 0, 0, 2, 3);
+				actual.append(i == 0 ? "" : ", ").append(DecodedGif.render(gifArea).replace('\n', ' '));
+				if (gifArea != buffer) {
+					gifArea.recycle();
+				}
+				buffer.recycle();
+			}
+		} finally {
+			decoder.recycle();
+		}
+		assertEquals(String.join(", ", expected), actual.toString());
+	}
+
+	/**
 	 * Compares each frame rendered in order with the same frame seeked to on a fresh handle, and from each other frame,
 	 * backwards and forwards.
 	 */

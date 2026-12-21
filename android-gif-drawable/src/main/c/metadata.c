@@ -136,8 +136,7 @@ Java_pl_droidsonroids_gif_GifInfoHandle_getAllocationByteCount(JNIEnv *__unused 
 	}
 
 	if (isBackupBitmapUsed) {
-		int32_t stride = info->stride > 0 ? info->stride : (int32_t) info->gifFilePtr->SWidth;
-		size += stride * info->gifFilePtr->SHeight * sizeof(argb);
+		size += info->gifFilePtr->SWidth * info->gifFilePtr->SHeight * sizeof(argb);
 	}
 
 	return (jlong) size;
