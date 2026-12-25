@@ -1,4 +1,4 @@
-FROM gcr.io/oss-fuzz-base/base-builder:v1@sha256:c9e3165c493e0b43fafd90a46597f518b9f3c62834337e2ba77419c4531c553b
+FROM gcr.io/oss-fuzz-base/base-builder:v1@sha256:5c8097e05e14db2ed56754ef6e6f14131df453af715070a64478285dacd09948
 # A JDK for jni.h, the fuzz target fakes the JNIEnv
 RUN apt-get update && apt-get install -y --no-install-recommends openjdk-17-jdk-headless
 COPY . $SRC/android-gif-drawable
